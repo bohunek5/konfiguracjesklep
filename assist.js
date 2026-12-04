@@ -39,8 +39,8 @@
     note: '<svg class="psv2-btn-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>',
     cart: '<svg class="psv2-btn-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2.5 4h2.6l2.2 10.6a1.5 1.5 0 0 0 1.5 1.2h9.4a1.5 1.5 0 0 0 1.4-1.1L21.5 7.5H6"/></svg>',
     arrow: '<svg class="psv2-btn-ico psv2-ico-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>',
-    shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>',
-    tube: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="10" rx="5"/><line x1="7" y1="12" x2="17" y2="12"/><circle cx="9.5" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="14.5" cy="12" r="1" fill="currentColor" stroke="none"/></svg>',
+    shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5C12 3.5 6 10.6 6 14.8a6 6 0 0 0 12 0C18 10.6 12 3.5 12 3.5Z"/><path d="M9.6 15.2a2.5 2.5 0 0 0 2.4 2.3"/></svg>',
+    tube: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.4 3.8C8.4 3.8 3.8 9.2 3.8 12.5a4.6 4.6 0 0 0 9.2 0C13 9.2 8.4 3.8 8.4 3.8Z"/><path d="M16.9 9.2C16.9 9.2 13.5 13.4 13.5 16a3.4 3.4 0 0 0 6.8 0c0-2.6-3.4-6.8-3.4-6.8Z"/></svg>',
     checkCircle: '<span class="flash-message__icon psv2-check-badge" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 8.3 6.5 11.2 12.4 5.1"/></svg></span>'
   };
 
@@ -1154,9 +1154,8 @@
     body += `<rect x="${sx - 1}" y="${sy - 1}" width="${sw + 2}" height="${sh + 2}" rx="2.5" fill="url(#psLakSheen)" stroke="#0ea5e9" stroke-width="1.3"/>`;
     body += `<path d="M ${sx + 48} ${sy} L ${sx + 74} ${sy} L ${sx + 54} ${sy + sh} L ${sx + 28} ${sy + sh} Z" fill="#ffffff" fill-opacity="0.32"/>`;
     body += `<path d="M ${sx + 195} ${sy} L ${sx + 216} ${sy} L ${sx + 196} ${sy + sh} L ${sx + 175} ${sy + sh} Z" fill="#ffffff" fill-opacity="0.26"/>`;
-    [136, 232, 314].forEach((dx) => {
-      body += `<path d="M ${dx} 14 C ${dx + 4.5} 21, ${dx + 4.5} 26, ${dx} 26 C ${dx - 4.5} 26, ${dx - 4.5} 21, ${dx} 14 Z" fill="#e0f2fe" stroke="#0284c7" stroke-width="0.9"/>`;
-    });
+    // Single crisp water droplet above strip -> IP54 splash protection
+    body += `<path d="M 220 11 C 225.2 18.5, 225.2 25, 220 25 C 214.8 25, 214.8 18.5, 220 11 Z" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.15"/>`;
     body += `<text x="220" y="94" text-anchor="middle" fill="#475569" font-family="Montserrat, -apple-system, sans-serif" font-size="10" font-weight="700">Lakierowanie IP54 · ${esc(String(lengthM).replace('.', ','))} m · bez poszerzania taśmy</text>`;
     return `<svg class="psv2-strip-svg is-stage" viewBox="0 0 ${W} ${H}" role="img" aria-label="Lakierowanie ochronne taśmy LED IP54" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
   }
@@ -1191,6 +1190,9 @@
       body += `<rect x="${sx - 18}" y="${sy - 8}" width="16" height="${sh + 16}" rx="4" fill="#f1f5f9" stroke="#64748b" stroke-width="1.2"/>`;
       body += `<rect x="${sx + sw + 2}" y="${sy - 8}" width="16" height="${sh + 16}" rx="4" fill="#f1f5f9" stroke="#64748b" stroke-width="1.2"/>`;
     }
+    // Two water droplets above sleeve -> full IP67 waterproof protection
+    body += `<path d="M 212 9 C 217 16, 217 22, 212 22 C 207 22, 207 16, 212 9 Z" fill="#bae6fd" stroke="#0284c7" stroke-width="1.1"/>`;
+    body += `<path d="M 227 12 C 231 17.8, 231 22.5, 227 22.5 C 223 22.5, 223 17.8, 227 12 Z" fill="#bae6fd" stroke="#0284c7" stroke-width="1.1"/>`;
     body += `<text x="220" y="94" text-anchor="middle" fill="#475569" font-family="Montserrat, -apple-system, sans-serif" font-size="10" font-weight="700">Koszulka silikonowa IP67 · ${esc(String(lengthM).replace('.', ','))} m${sealed ? ' · z zaślepkami' : ' · samo wciągnięcie'}</text>`;
     return `<svg class="psv2-strip-svg is-stage" viewBox="0 0 ${W} ${H}" role="img" aria-label="Koszulka silikonowa PRO IP67" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
   }
@@ -2297,6 +2299,7 @@
 
       const showStageHere = showBlueprint;
       const liveSummary = getLiveStageSummary(mode, state, elec);
+      const shortLead = (est.leadTime || '+1–2 dni robocze').replace(' robocze', ' dni rob.').replace(' dni dni rob.', ' dni rob.');
 
       container.innerHTML = `
         ${showHead ? `
@@ -2307,14 +2310,26 @@
           </div>
           ${showCloseBtn ? '<button type="button" class="psv2-dd-close" data-ps-close-panel aria-label="Zamknij">×</button>' : ''}
         </div>` : ''}
-        <div class="psv2-ip-body">
+        <div class="psv2-ip-body${!showHead ? ' is-headless' : ''}">
+          ${!showHead ? `
+          <div class="psv2-stage-tools">
+            ${renderHelpPopover(helpT, helpP, liveSummary)}
+            ${showCloseBtn ? '<button type="button" class="psv2-dd-close" data-ps-close-panel aria-label="Zamknij">×</button>' : ''}
+          </div>` : ''}
           ${showStageHere ? renderTechnicalDiagram(mode, state, elec) : ''}
           ${bodyFields}
 
           <div class="psv2-ip-foot">
             <div class="psv2-ip-cost">
-              <strong class="psv2-cost-bar__val">${esc(est.label)} <small class="psv2-cost-net">(${esc(est.isQuoteOnly ? est.netLabel : `${est.netLabel} netto`)})</small></strong>
-              <span class="psv2-cost-bar__sub">Przedpłata · ${esc(est.leadTime)}</span>
+              <div class="psv2-cost-line">
+                <strong class="psv2-cost-bar__val">${esc(est.label)}</strong>
+                <span class="psv2-cost-net">${esc(est.isQuoteOnly ? est.netLabel : `${est.netLabel} netto`)}</span>
+              </div>
+              <div class="psv2-cost-bar__sub">
+                <span class="psv2-cost-chip">${esc(shortLead)}</span>
+                <span class="psv2-cost-sep" aria-hidden="true">·</span>
+                <span>przedpłata</span>
+              </div>
             </div>
             <div class="psv2-ip-actions">
               ${est.cartLineItems.length ? `
@@ -2450,10 +2465,13 @@
     function updateEstimateOnly() {
       const est = calcEstimate(mode, state);
       const valEl = $('.psv2-cost-bar__val', container);
-      const subEl = $('.psv2-cost-bar__sub', container);
+      const netEl = $('.psv2-cost-net', container);
+      const chipEl = $('.psv2-cost-chip', container);
       const addBtn = $('[data-ps-add-service]', container);
-      if (valEl) valEl.innerHTML = `${esc(est.label)} <small class="psv2-cost-net">(${esc(est.isQuoteOnly ? est.netLabel : `${est.netLabel} netto`)})</small>`;
-      if (subEl) subEl.textContent = `Przedpłata · ${est.leadTime}`;
+      const shortLead = (est.leadTime || '+1–2 dni robocze').replace(' robocze', ' dni rob.').replace(' dni dni rob.', ' dni rob.');
+      if (valEl) valEl.textContent = est.label;
+      if (netEl) netEl.textContent = est.isQuoteOnly ? est.netLabel : `${est.netLabel} netto`;
+      if (chipEl) chipEl.textContent = shortLead;
       if (addBtn) addBtn.disabled = !est.cartLineItems.length;
       if (showBlueprint) {
         const bp = $('[data-ps-bp]', container);
@@ -2535,6 +2553,7 @@
         openMode = mode;
         $$('.psv2-pdp-tab', box).forEach((b) => b.setAttribute('aria-expanded', String(b.dataset.pdpMode === mode)));
         mountServiceForm(panel, mode, {
+          showHead: false,
           showMoreBtn: true,
           showCloseBtn: true,
           showBlueprint: true,
