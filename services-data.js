@@ -273,18 +273,17 @@ window.PRESCOT_SERVICES_DATA = {
   },
   ipSealAddon: {
     sku: 'USL-LUT-IP',
-    name: 'Uszczelnienie końcówek IP65 / IP67 (silikon PRO + zaślepki)',
-    price: 10.00,
-    net: 8.13,
-    unit: 'pkt'
+    name: 'Uszczelnienie koszulki silikonowej IP67 (komplet zaślepek + silikon)',
+    price: 20.00,
+    net: 16.26,
+    unit: 'odc.'
   },
   lakierRates: {
-    ip54: { id: 'ip54', sku: 'USL-LAK-IP54', label: 'Lakierowanie IP54', sub: '1 warstwa · wilgoć i kurz', pricePerM: 0, note: 'Wycena indywidualna / mb' },
-    ip65: { id: 'ip65', sku: 'USL-LAK-IP65', label: 'Lakierowanie IP65', sub: 'Podwójna powłoka · łazienka', pricePerM: 0, note: 'Wycena indywidualna / mb' }
+    ip54: { id: 'ip54', sku: 'USL-LAK-IP54', label: 'Lakierowanie IP54', sub: 'Powłoka ochronna PCB', pricePerM: 0, note: 'Wycena indywidualna' }
   },
   koszulkaRates: {
-    sleeveOnly: { id: 'sleeveOnly', sku: 'USL-KOSZ-MB', label: 'Wciągnięcie w koszulkę', sub: 'Bez zaślepek · wycena / mb', endSealPrice: 0 },
-    sleeveSealed: { id: 'sleeveSealed', sku: 'USL-LUT-IP', label: 'Koszulka + zaślepki IP65/67', sub: '+10 zł / koniec (uszczelnienie)', endSealPrice: 10.00 }
+    sleeveSealed: { id: 'sleeveSealed', sku: 'USL-LUT-IP', label: 'Gotowy odcinek IP67', sub: '20 zł / szt.', price: 20.00 },
+    sleeveOnly: { id: 'sleeveOnly', sku: 'USL-KOSZ-MB', label: 'Sama koszulka (wciągnięcie)', sub: 'wycena', price: 0 }
   },
 
   wireTiers: [
@@ -527,70 +526,69 @@ window.PRESCOT_SERVICES_DATA = {
       id: 'lakierowanie',
       slug: 'uslugi.html',
       url: '/konfiguracjesklep/store/uslugi.html#lakierowanie',
-      short: 'Lakierowanie IP',
-      menuTitle: 'Lakierowanie taśmy (IP54 / IP65)',
-      menuDesc: 'Cienka powłoka konformalna PCB — pasuje do wąskich profili.',
-      title: 'Lakierowanie taśmy LED (powłoka IP)',
-      priceBadge: 'wycena / mb',
+      short: 'Lakier IP54',
+      menuTitle: 'Lakierowanie taśmy (IP54)',
+      menuDesc: 'Cienka powłoka ochronna PCB — pasuje do wąskich profili.',
+      title: 'Lakierowanie taśmy LED (IP54)',
+      priceBadge: 'wycena',
       priceShort: 'wycena indyw.',
-      priceMain: 'Powłoka ochronna IP54 / IP65',
+      priceMain: 'Powłoka ochronna IP54',
       priceSub: 'cienka warstwa — wchodzi w każdy profil',
       pricingRule: { firstFree: false, unitPrice: 0, unitLabel: 'mb' },
       photo: '/konfiguracjesklep/assets/cutouts/rm-mono-19.webp',
-      alt: 'Lakierowanie ochronne taśmy LED PRESCOT',
+      alt: 'Lakierowanie ochronne taśmy LED IP54 PRESCOT',
       icon: 'shield',
-      seoTitle: 'Lakierowanie taśm LED IP54 / IP65 | PRESCOT',
-      seoDesc: 'Zabezpieczenie taśmy LED cienką powłoką lakieru konformalnego przed wilgocią i kurzem bez pogrubiania taśmy.',
-      headline: 'Lakierowanie ochronne PCB (IP54 / IP65).',
-      intro: 'Cienka, przezroczysta powłoka ochronna chroni elektronikę przed wilgocią bez zwiększania szerokości taśmy.',
-      scopeNote: 'Powłoka IP54 (1 warstwa) lub IP65 (podwójna). Stawka za metr ustalana indywidualnie wg serii taśmy.',
+      seoTitle: 'Lakierowanie taśm LED IP54 | PRESCOT',
+      seoDesc: 'Zabezpieczenie taśmy LED cienką powłoką lakieru IP54 przed wilgocią i kurzem bez pogrubiania taśmy.',
+      headline: 'Lakierowanie ochronne IP54.',
+      intro: 'Cienka, przezroczysta powłoka ochronna IP54 chroni taśmę przed wilgocią bez zwiększania jej szerokości.',
+      scopeNote: 'Powłoka ochronna IP54 na PCB. Stawka wyceniana indywidualnie wg serii i metrażu.',
       benefits: [
         'Taśma zachowuje oryginalną szerokość — mieści się w wąskich profilach',
-        'Brak żółknięcia i pełne oddawanie ciepła do profilu aluminiowego',
-        'Ochrona padów i rezystorów w kuchni, łazience i witrynach'
+        'Pełne oddawanie ciepła do profilu aluminiowego',
+        'Ochrona przed wilgocią i kurzem w kuchni, łazience i witrynach'
       ],
       steps: [
-        ['Wybierz stopień ochrony', 'IP54 (wilgoć, kuchnia) lub IP65 (podwójna warstwa, łazienka).'],
         ['Podaj długość i liczbę odcinków', 'W metrach, zgodnie z planowanym montażem.'],
-        ['Zapisz do wyceny / zamówienia', 'Dobierzemy stawkę i potwierdzimy termin realizacji.']
+        ['Zapisz do wyceny', 'Dobierzemy stawkę i potwierdzimy termin realizacji.']
       ],
       faq: [
-        ['Czym różni się lakierowanie od koszulki silikonowej?', 'Lakierowanie to cienka powłoka na PCB (nie pogrubia taśmy i nie blokuje chłodzenia w profilu). Koszulka silikonowa tworzy pełną osłonę IP65/IP67 z zaślepkami.']
+        ['Czym różni się lakierowanie IP54 od koszulki IP67?', 'Lakierowanie IP54 to cienka powłoka na PCB (nie pogrubia taśmy i nie blokuje chłodzenia w profilu). Koszulka silikonowa IP67 daje pełną osłonę w strefach mokrych.']
       ]
     },
     {
       id: 'koszulka',
       slug: 'uslugi.html',
       url: '/konfiguracjesklep/store/uslugi.html#koszulka',
-      short: 'Koszulka silikonowa',
-      menuTitle: 'Koszulka silikonowa PRO (IP65/67)',
-      menuDesc: 'Wciągnięcie taśmy w koszulkę + opcjonalne zaślepki silikonowe 10 zł/pkt.',
-      title: 'Koszulka silikonowa PRO (IP65 / IP67)',
-      priceBadge: 'od 10 zł',
-      priceShort: '10 zł / koniec',
-      priceMain: 'Wciągnięcie + uszczelnienie końcówek 10 zł / pkt',
-      priceSub: 'koszulka 8 / 10 / 12 mm + zaślepki',
-      pricingRule: { firstFree: false, unitPrice: 10.00, unitLabel: 'pkt' },
+      short: 'Koszulka IP67',
+      menuTitle: 'Koszulka silikonowa (IP67)',
+      menuDesc: 'Wciągnięcie taśmy w koszulkę PRO + hermetyczne zaślepki (20 zł / odc.).',
+      title: 'Koszulka silikonowa PRO (IP67)',
+      priceBadge: '20 zł / odc.',
+      priceShort: '20 zł / odc.',
+      priceMain: 'Gotowy odcinek IP67 — 20 zł / szt.',
+      priceSub: 'koszulka silikonowa PRO + 2 zaślepki',
+      pricingRule: { firstFree: false, unitPrice: 20.00, unitLabel: 'odc.' },
       photo: '/konfiguracjesklep/assets/blog/koszulka-silikon.webp',
-      alt: 'Koszulka silikonowa PRO PRESCOT',
+      alt: 'Koszulka silikonowa PRO IP67 PRESCOT',
       icon: 'tube',
-      seoTitle: 'Koszulka silikonowa PRO do taśm LED | PRESCOT',
-      seoDesc: 'Wciągnięcie taśmy LED w koszulkę silikonową PRO 8/10/12 mm z hermetycznym uszczelnieniem końcówek i zaślepkami.',
-      headline: 'Koszulka silikonowa PRO na wymiar.',
-      intro: 'Wciągamy taśmę LED w odporną na UV koszulkę silikonową i hermetyzujemy oba końce zaślepkami na silikon.',
-      scopeNote: 'Uszczelnienie końcówek (zaślepki + silikon): 10 zł / koniec (USL-LUT-IP). Koszulka dobierana do szerokości 8 / 10 / 12 mm.',
+      seoTitle: 'Koszulka silikonowa PRO IP67 do taśm LED | PRESCOT',
+      seoDesc: 'Wciągnięcie taśmy LED w koszulkę silikonową PRO IP67 z hermetycznym uszczelnieniem obu końców.',
+      headline: 'Koszulka silikonowa PRO IP67.',
+      intro: 'Wciągamy taśmę LED w odporną na UV koszulkę silikonową i hermetyzujemy oba końce zaślepkami IP67.',
+      scopeNote: 'Gotowy uszczelniony odcinek IP67: 20 zł brutto / szt. (oba końce z zaślepkami i silikonem).',
       benefits: [
-        'Pełna osłona przed wodą i parą (łazienki, elewacje, strefy mokre)',
-        'Dobór szerokości koszulki PRO: 8 mm, 10 mm lub 12 mm',
-        'Hermetyczne zakończenie z wyprowadzeniem przewodu i zaślepką końcową'
+        'Pełna szczelność IP67 (łazienki, strefy mokre, elewacje)',
+        'Koszulka PRO odporna na UV i żółknięcie',
+        'Hermetyczne zakończenie obu końców z wyjściem przewodu'
       ],
       steps: [
-        ['Wybierz wariant koszulki', 'Samo wciągnięcie w koszulkę lub komplet z uszczelnieniem końcówek.'],
-        ['Podaj szerokość taśmy i długość odcinka', '8 mm, 10 mm lub 12 mm oraz metraż.'],
-        ['Dodaj usługę do koszyka', 'Opis i indeksy usługowe zapiszą się przy zamówieniu.']
+        ['Wybierz gotowy odcinek IP67 lub samo wciągnięcie', 'Gotowy odcinek obejmuje oba końce z zaślepkami.'],
+        ['Podaj długość i liczbę odcinków', 'Szerokość koszulki dobieramy automatycznie do taśmy.'],
+        ['Dodaj do koszyka', 'Opis i indeks usługowy zapiszą się przy zamówieniu.']
       ],
       faq: [
-        ['Ile kosztuje uszczelnienie końców koszulki?', 'Uszczelnienie jednego końca (zaślepka + silikon PRO) to 10 zł brutto (USL-LUT-IP), czyli 20 zł dla obu końców odcinka.']
+        ['Co obejmuje cena 20 zł za odcinek IP67?', 'Wciągnięcie taśmy w koszulkę silikonową PRO oraz hermetyczne zamknięcie obu końców zaślepkami z silikonem (wyjście przewodu + zaślepka końcowa).']
       ]
     }
   ]

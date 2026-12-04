@@ -695,13 +695,12 @@
       const m = Math.max(0.5, Number(state.lakierLenM) || 5);
       const qty = Math.max(1, Math.min(99, Math.floor(Number(state.lakierQty) || 1)));
       const totalM = +(m * qty).toFixed(2);
-      const tier = state.lakierTier === 'ip65' ? DATA.lakierRates.ip65 : DATA.lakierRates.ip54;
       return {
         cost: 0,
         isQuoteOnly: true,
-        label: 'Wycena / mb',
-        netLabel: `${String(totalM).replace('.', ',')} mb · ${tier.id.toUpperCase()}`,
-        breakdown: `${tier.label} · ${String(totalM).replace('.', ',')} mb (${tier.sku})`,
+        label: 'Wycena',
+        netLabel: `${String(totalM).replace('.', ',')} m · IP54`,
+        breakdown: `Lakierowanie IP54 · ${String(totalM).replace('.', ',')} m (USL-LAK-IP54)`,
         cartLineItems: [],
         leadTime: '+2–4 dni robocze'
       };
@@ -713,13 +712,12 @@
       const totalM = +(m * qty).toFixed(2);
       const sealed = state.koszMode !== 'sleeveOnly';
       if (sealed) {
-        const endPts = qty * 2;
         items.push({
           sku: DATA.ipSealAddon.sku,
-          name: `Uszczelnienie końcówek koszulki silikonowej ${state.koszWidth || 8} mm (${String(m).replace('.', ',')} m × ${qty} szt.)`,
+          name: `Koszulka silikonowa IP67 z zaślepkami (${String(m).replace('.', ',')} m × ${qty} szt.)`,
           price: DATA.ipSealAddon.price,
-          qty: endPts,
-          unit: 'pkt',
+          qty,
+          unit: 'odc.',
           isService: true
         });
       }
@@ -727,11 +725,11 @@
       return {
         cost,
         isQuoteOnly: !sealed,
-        label: sealed ? pln(cost) : 'Wycena / mb',
-        netLabel: sealed ? `${netPln(cost)} netto` : `${String(totalM).replace('.', ',')} mb · ${state.koszWidth || 8} mm`,
+        label: sealed ? pln(cost) : 'Wycena',
+        netLabel: sealed ? netPln(cost) : `${String(totalM).replace('.', ',')} m · IP67`,
         breakdown: sealed
-          ? `${qty * 2} końce × ${pln(DATA.ipSealAddon.price)} (${DATA.ipSealAddon.sku}) + wciągnięcie ${String(totalM).replace('.', ',')} mb`
-          : `Wciągnięcie w koszulkę ${state.koszWidth || 8} mm · ${String(totalM).replace('.', ',')} mb`,
+          ? `${qty} odc. × ${pln(DATA.ipSealAddon.price)} (${DATA.ipSealAddon.sku})`
+          : `Sama koszulka IP67 · ${String(totalM).replace('.', ',')} m`,
         cartLineItems: items,
         leadTime: '+1–2 dni robocze'
       };
@@ -1137,35 +1135,30 @@
     return `<svg class="psv2-strip-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Rzut z góry taśmy LED PRESCOT ${type.toUpperCase()}" xmlns="http://www.w3.org/2000/svg">${tinDefs}${body}</svg>`;
   }
 
-  function renderLakierServiceDiagram(tier, lengthM) {
+  function renderLakierServiceDiagram(_tier, lengthM) {
     const W = 440, H = 104;
-    const isIp65 = tier === 'ip65';
     const sx = 68, sw = 304, sy = 34, sh = 42;
     let body = `<defs>
       <linearGradient id="psLakSheen" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stop-color="#38bdf8" stop-opacity="${isIp65 ? '0.22' : '0.13'}"/>
+        <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.16"/>
         <stop offset="45%" stop-color="#ffffff" stop-opacity="0.34"/>
-        <stop offset="100%" stop-color="#0284c7" stop-opacity="${isIp65 ? '0.20' : '0.11'}"/>
+        <stop offset="100%" stop-color="#0284c7" stop-opacity="0.14"/>
       </linearGradient>
     </defs>`;
-    // Strip PCB underneath thin conformal coating
     body += `<rect x="${sx}" y="${sy}" width="${sw}" height="${sh}" rx="2" fill="#e9e9e5" stroke="#a6a7a1" stroke-width="1"/>`;
     for (let i = 0; i < 6; i++) {
       const lx = sx + 30 + i * 48;
       body += `<rect x="${lx - 7}" y="${sy + 12}" width="14" height="18" rx="1.6" fill="#f5f3eb" stroke="#a7adae" stroke-width="0.8"/>`;
       body += `<rect x="${lx - 4.8}" y="${sy + 14.5}" width="9.6" height="13" rx="1" fill="#f3a755"/>`;
     }
-    // Conformal transparent lacquer layer flush with PCB (does NOT thicken width!)
-    body += `<rect x="${sx - 1}" y="${sy - 1}" width="${sw + 2}" height="${sh + 2}" rx="2.5" fill="url(#psLakSheen)" stroke="#0ea5e9" stroke-width="${isIp65 ? '1.6' : '1.1'}" stroke-dasharray="${isIp65 ? '' : '4 2'}"/>`;
-    // Gloss reflection highlight diagonal
+    body += `<rect x="${sx - 1}" y="${sy - 1}" width="${sw + 2}" height="${sh + 2}" rx="2.5" fill="url(#psLakSheen)" stroke="#0ea5e9" stroke-width="1.3"/>`;
     body += `<path d="M ${sx + 48} ${sy} L ${sx + 74} ${sy} L ${sx + 54} ${sy + sh} L ${sx + 28} ${sy + sh} Z" fill="#ffffff" fill-opacity="0.32"/>`;
     body += `<path d="M ${sx + 195} ${sy} L ${sx + 216} ${sy} L ${sx + 196} ${sy + sh} L ${sx + 175} ${sy + sh} Z" fill="#ffffff" fill-opacity="0.26"/>`;
-    // Subtle water droplets repelled on top
     [136, 232, 314].forEach((dx) => {
       body += `<path d="M ${dx} 14 C ${dx + 4.5} 21, ${dx + 4.5} 26, ${dx} 26 C ${dx - 4.5} 26, ${dx - 4.5} 21, ${dx} 14 Z" fill="#e0f2fe" stroke="#0284c7" stroke-width="0.9"/>`;
     });
-    body += `<text x="220" y="94" text-anchor="middle" fill="#475569" font-family="Montserrat, -apple-system, sans-serif" font-size="10" font-weight="700">Powłoka ${isIp65 ? 'IP65 (podwójna)' : 'IP54 (1 warstwa)'} · ${esc(String(lengthM).replace('.', ','))} m · oryginalna szerokość PCB</text>`;
-    return `<svg class="psv2-strip-svg is-stage" viewBox="0 0 ${W} ${H}" role="img" aria-label="Lakierowanie ochronne taśmy LED" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
+    body += `<text x="220" y="94" text-anchor="middle" fill="#475569" font-family="Montserrat, -apple-system, sans-serif" font-size="10" font-weight="700">Lakierowanie IP54 · ${esc(String(lengthM).replace('.', ','))} m · bez poszerzania taśmy</text>`;
+    return `<svg class="psv2-strip-svg is-stage" viewBox="0 0 ${W} ${H}" role="img" aria-label="Lakierowanie ochronne taśmy LED IP54" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
   }
 
   function renderKoszulkaServiceDiagram(koszMode, widthMm, lengthM) {
@@ -1180,30 +1173,26 @@
         <stop offset="100%" stop-color="#7dd3fc" stop-opacity="0.62"/>
       </linearGradient>
     </defs>`;
-    // Lead wires exiting left silicone end-cap when sealed
     if (sealed) {
       body += `<line x1="34" y1="${sy + 12}" x2="${sx - 8}" y2="${sy + 12}" stroke="#991b1b" stroke-width="4" stroke-linecap="round"/>`;
       body += `<line x1="34" y1="${sy + 12}" x2="${sx - 8}" y2="${sy + 12}" stroke="#dc2626" stroke-width="2.6" stroke-linecap="round"/>`;
       body += `<line x1="34" y1="${sy + 24}" x2="${sx - 8}" y2="${sy + 24}" stroke="#0f172a" stroke-width="4" stroke-linecap="round"/>`;
       body += `<line x1="34" y1="${sy + 24}" x2="${sx - 8}" y2="${sy + 24}" stroke="#1e293b" stroke-width="2.6" stroke-linecap="round"/>`;
     }
-    // LED strip inside translucent silicone tube
     body += `<rect x="${sx}" y="${sy}" width="${sw}" height="${sh}" rx="1.5" fill="#e9e9e5" stroke="#a6a7a1" stroke-width="0.95"/>`;
     for (let i = 0; i < 5; i++) {
       const lx = sx + 30 + i * 50;
       body += `<rect x="${lx - 6.5}" y="${sy + 9.5}" width="13" height="17" rx="1.5" fill="#f5f3eb" stroke="#a7adae" stroke-width="0.8"/>`;
       body += `<rect x="${lx - 4.5}" y="${sy + 12}" width="9" height="12" rx="1" fill="#f3a755"/>`;
     }
-    // Outer silicone PRO sleeve around strip
     body += `<rect x="${sx - 6}" y="${sy - 7}" width="${sw + 12}" height="${sh + 14}" rx="8" fill="url(#psTubeGrad)" stroke="#38bdf8" stroke-width="1.4"/>`;
     body += `<line x1="${sx + 4}" y1="${sy - 3}" x2="${sx + sw - 4}" y2="${sy - 3}" stroke="#ffffff" stroke-width="1.4" stroke-opacity="0.85" stroke-linecap="round"/>`;
-    // Silicone end-caps on both ends if sealed
     if (sealed) {
       body += `<rect x="${sx - 18}" y="${sy - 8}" width="16" height="${sh + 16}" rx="4" fill="#f1f5f9" stroke="#64748b" stroke-width="1.2"/>`;
       body += `<rect x="${sx + sw + 2}" y="${sy - 8}" width="16" height="${sh + 16}" rx="4" fill="#f1f5f9" stroke="#64748b" stroke-width="1.2"/>`;
     }
-    body += `<text x="220" y="94" text-anchor="middle" fill="#475569" font-family="Montserrat, -apple-system, sans-serif" font-size="10" font-weight="700">Koszulka silikonowa PRO ${esc(widthMm)} mm · ${esc(String(lengthM).replace('.', ','))} m${sealed ? ' · zaślepki + silikon IP65/67' : ' · samo wciągnięcie'}</text>`;
-    return `<svg class="psv2-strip-svg is-stage" viewBox="0 0 ${W} ${H}" role="img" aria-label="Koszulka silikonowa PRO dla taśmy LED" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
+    body += `<text x="220" y="94" text-anchor="middle" fill="#475569" font-family="Montserrat, -apple-system, sans-serif" font-size="10" font-weight="700">Koszulka silikonowa IP67 · ${esc(String(lengthM).replace('.', ','))} m${sealed ? ' · z zaślepkami' : ' · samo wciągnięcie'}</text>`;
+    return `<svg class="psv2-strip-svg is-stage" viewBox="0 0 ${W} ${H}" role="img" aria-label="Koszulka silikonowa PRO IP67" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
   }
 
   function renderCutServiceDiagram(isArch, is45, lengthCm, pieces) {
@@ -1645,12 +1634,11 @@
       return `${rate.label}${pattern !== 'direct' ? ` · przewód ${tierCm} cm (${gauge})` : ' · połączenie na styk'} · test świecenia.`;
     }
     if (mode === 'lakierowanie') {
-      const tier = state.lakierTier === 'ip65' ? 'IP65 (podwójna warstwa)' : 'IP54 (1 warstwa)';
-      return `Lakierowanie PCB ${tier} · ${String(state.lakierLenM || 5).replace('.', ',')} m × ${state.lakierQty || 1} szt. — bez pogrubiania taśmy.`;
+      return `Lakierowanie ochronne IP54 · ${String(state.lakierLenM || 5).replace('.', ',')} m × ${state.lakierQty || 1} szt. — bez poszerzania taśmy.`;
     }
     if (mode === 'koszulka') {
       const sealed = state.koszMode !== 'sleeveOnly';
-      return `Koszulka silikonowa PRO ${state.koszWidth || 8} mm · ${String(state.koszLenM || 5).replace('.', ',')} m × ${state.koszQty || 1} szt.${sealed ? ' + uszczelnienie końcówek IP65/67' : ''}.`;
+      return `Koszulka silikonowa PRO IP67 · ${String(state.koszLenM || 5).replace('.', ',')} m × ${state.koszQty || 1} szt.${sealed ? ' (gotowy uszczelniony odcinek)' : ' (samo wciągnięcie)'}.`;
     }
     if (mode === 'ciecie') {
       const isArch = state.profileClass === 'arch';
@@ -1819,12 +1807,11 @@
     }
 
     if (mode === 'lakierowanie') {
-      const tier = state.lakierTier === 'ip65' ? 'IP65 (podwójna powłoka)' : 'IP54 (1 warstwa)';
       return [
         productCtx ? `Produkt: ${productCtx.sku} (${productCtx.name})` : null,
-        `1) Lakierowanie ochronne PCB: ${tier} · ${String(state.lakierLenM || 5).replace('.', ',')} m × ${state.lakierQty || 1} szt.`,
+        `1) Lakierowanie ochronne IP54: ${String(state.lakierLenM || 5).replace('.', ',')} m × ${state.lakierQty || 1} szt.`,
         state.notes.trim() ? `2) Uwagi: ${state.notes.trim()}` : null,
-        `Status wyceny: stawka za mb do potwierdzenia (realizacja ${est.leadTime}, przedpłata).`
+        `Status: wycena indywidualna (realizacja ${est.leadTime}, przedpłata).`
       ].filter(Boolean).join('\n');
     }
 
@@ -1832,10 +1819,10 @@
       const sealed = state.koszMode !== 'sleeveOnly';
       return [
         productCtx ? `Produkt: ${productCtx.sku} (${productCtx.name})` : null,
-        `1) Koszulka silikonowa PRO: szer. ${state.koszWidth || 8} mm · ${String(state.koszLenM || 5).replace('.', ',')} m × ${state.koszQty || 1} szt.`,
-        `2) Wykończenie: ${sealed ? 'Wciągnięcie + zaślepki silikonowe IP65/67 na oba końce' : 'Samo wciągnięcie w koszulkę (wycena / mb)'}`,
+        `1) Koszulka silikonowa IP67: ${String(state.koszLenM || 5).replace('.', ',')} m × ${state.koszQty || 1} szt.${!isStripProduct ? ` (szer. ${state.koszWidth || 8} mm)` : ''}`,
+        `2) Wykończenie: ${sealed ? 'Gotowy odcinek IP67 z zaślepkami' : 'Samo wciągnięcie w koszulkę (wycena)'}`,
         state.notes.trim() ? `3) Uwagi: ${state.notes.trim()}` : null,
-        skuSummary ? `Indeksy usługowe: ${skuSummary} → ${est.label} brutto` : `Status wyceny: wycena indywidualna / mb (${est.leadTime}).`
+        skuSummary ? `Indeksy usługowe: ${skuSummary} → ${est.label} brutto` : `Status: wycena indywidualna (${est.leadTime}).`
       ].filter(Boolean).join('\n');
     }
 
@@ -1906,13 +1893,10 @@
       savedMsg: ''
     };
 
-    const stepHead = (n, lbl) =>
-      `<div class="psv2-step-head"><span class="psv2-step-num">${n}</span><span class="psv2-ctrl-lbl">${lbl}</span></div>`;
-
     const titleMap = {
       lutowanie: 'Lutowanie taśmy LED',
-      lakierowanie: 'Lakierowanie taśmy (IP54 / IP65)',
-      koszulka: 'Koszulka silikonowa PRO (IP65 / IP67)',
+      lakierowanie: 'Lakierowanie IP54',
+      koszulka: 'Koszulka silikonowa IP67',
       ciecie: 'Docinanie profilu z kloszem',
       montaz: 'Montaż gotowej oprawy',
       akcesoria: 'Wtyk DC i parowanie zestawu'
@@ -1920,28 +1904,28 @@
 
     const helpMap = {
       lutowanie: [
-        'Jak liczymy punkty lutowania i przewód?',
-        '1 koniec = 1 lut, zlutowanie 2 taśm na styk = 1 lut, mostek lub zasilanie dwustronne = 2 luty. Przewód 15 cm i test świecenia w cenie. Dłuższe przewody (50–300 cm) dobieramy przekrojem 0,5–1,0 mm² pod moc taśmy.'
+        'Lutowanie taśmy LED',
+        'Przewód 15 cm i test świecenia w cenie. Dłuższe przewody (50–300 cm) dobieramy przekrojem 0,5–1,0 mm² pod moc taśmy.'
       ],
       lakierowanie: [
-        'Lakierowanie PCB a koszulka silikonowa',
-        'Lakierowanie to cienka powłoka konformalna chroniąca diody i pady przed wilgocią (IP54 / IP65) bez poszerzania taśmy — mieści się w wąskich profilach i nie blokuje chłodzenia. Stawka za metr wyceniana indywidualnie.'
+        'Lakierowanie IP54',
+        'Cienka powłoka ochronna na PCB chroni przed wilgocią i kurzem bez poszerzania taśmy — mieści się w wąskich profilach i nie ogranicza chłodzenia.'
       ],
       koszulka: [
-        'Koszulka silikonowa PRO i zaślepki',
-        'Wciągnięcie taśmy LED (8 / 10 / 12 mm) w odporną na UV koszulkę silikonową. Z opcją zaślepek hermetyzujemy oba końce silikonem PRO (10 zł / koniec = 20 zł za odcinek).'
+        'Koszulka silikonowa IP67',
+        'Wciągnięcie taśmy w koszulkę silikonową PRO i hermetyczne zamknięcie obu końców zaślepkami z silikonem (20 zł za gotowy odcinek).'
       ],
       ciecie: [
-        'Profil standardowy a szeroki',
-        'Profile ≤ 30 mm (np. MICRO, PDS, GIZA): 9 zł (90°) / 15 zł (45°). Profile > 30 mm (KOZEL-50, RAM-TEK-50, LIPOD): 19 zł (90°) / 29 zł (45°). Osłonka cięta razem z profilem w cenie.'
+        'Docinanie profilu z kloszem',
+        'Profile ≤ 30 mm: 9 zł (90°) / 15 zł (45°). Profile > 30 mm: 19 zł (90°) / 29 zł (45°). Klosz cięty razem z profilem.'
       ],
       montaz: [
-        'Co obejmuje montaż 25 zł / mb?',
-        'Odtłuszczenie profilu IPA, wklejenie taśmy LED, otwór na przewód, założenie klosza i zaślepek oraz test świecenia (min. 25 zł, realizacja +2–4 dni robocze).'
+        'Montaż gotowej oprawy (25 zł / mb)',
+        'Odtłuszczenie profilu, wklejenie taśmy, otwór na przewód, klosz, zaślepki i test świecenia (min. 25 zł, realizacja +2–4 dni robocze).'
       ],
       akcesoria: [
-        'Wtyk DC, parowanie i wycena indywidualna',
-        'Wybierz w Kroku 1 jedno zadanie: przylutowanie wtyku/gniazda DC (9 zł), parowanie sterownika z pilotem i zasilaczem (29 zł) albo wycenę indywidualną (1 zł/szt.).'
+        'Wtyk DC, parowanie i wycena',
+        'Wybierz jedną usługę: przylutowanie wtyku/gniazda DC (9 zł), parowanie sterownika z pilotem i zasilaczem (29 zł) albo wycenę indywidualną (1 zł/szt.).'
       ]
     };
 
@@ -1951,8 +1935,8 @@
       const isMulti = state.stripType === 'rgb' || state.stripType === 'rgbw';
       const [helpT, helpP] = mode === 'akcesoria' && state.accMode === 'pair' && state.pairType === 'digital'
         ? [
-            'Parowanie i programowanie DIGITAL (SPI)',
-            'Na sterowniku MiBoxer SPIR3 ustawiamy tryb wyjścia (MONO/RGB/RGBW), parujemy pilota C6 lub panel B6, kalibrujemy kolejność kolorów, długość odcinka w pikselach (8–2048 pkt) oraz płynny efekt ON/OFF.'
+            'Parowanie DIGITAL (SPI)',
+            'Na sterowniku MiBoxer SPIR3 ustawiamy tryb wyjścia (MONO/RGB/RGBW), parujemy pilota C6 lub panel B6, kalibrujemy kolejność kolorów, liczbę pikseli oraz efekt ON/OFF.'
           ]
         : (helpMap[mode] || helpMap.lutowanie);
 
@@ -1960,16 +1944,15 @@
 
       if (mode === 'lutowanie') {
         const patterns = [
-          { id: 'single', label: '1 koniec', sub: '1 lut' },
-          { id: 'double', label: 'Dwustronne', sub: '2 luty' },
-          { id: 'bridge', label: 'Mostek', sub: '2 luty' },
-          { id: 'direct', label: 'Na styk', sub: '1 lut' }
+          { id: 'single', label: '1 koniec', sub: `${rate.price} zł` },
+          { id: 'double', label: 'Oba końce', sub: `${rate.price * 2} zł` },
+          { id: 'bridge', label: 'Mostek', sub: `${rate.price * 2} zł` },
+          { id: 'direct', label: 'Na styk', sub: `${rate.price} zł` }
         ];
-        let sIdx = 1;
         bodyFields = `
           ${!isStripProduct ? `
           <div class="psv2-ctrl-block">
-            ${stepHead(sIdx++, 'Rodzaj taśmy')}
+            <span class="psv2-ctrl-lbl">Rodzaj taśmy</span>
             <div class="psv2-pill-grid is-4-tight">
               ${Object.values(DATA.solderRates).map((r) => `
                 <button type="button" class="psv2-choice-pill${state.stripType === r.id ? ' is-active' : ''}" data-ps-set="stripType" data-ps-val="${r.id}">
@@ -1979,7 +1962,7 @@
           </div>` : ''}
 
           <div class="psv2-ctrl-block">
-            ${stepHead(sIdx++, 'Sposób lutowania')}
+            <span class="psv2-ctrl-lbl">Połączenie</span>
             <div class="psv2-pill-grid is-4">
               ${patterns.map((p) => `
                 <button type="button" class="psv2-choice-pill${state.connPattern === p.id ? ' is-active' : ''}" data-ps-set="connPattern" data-ps-val="${p.id}">
@@ -1990,7 +1973,7 @@
 
           ${state.connPattern !== 'direct' ? `
           <div class="psv2-ctrl-block">
-            ${stepHead(sIdx++, 'Długość przewodu')}
+            <span class="psv2-ctrl-lbl">Przewód</span>
             <div class="psv2-pill-grid is-5">
               ${DATA.wireTiers.map((t) => {
                 const add = isMulti ? t.rgbPrice : t.basePrice;
@@ -2003,97 +1986,76 @@
             </div>
           </div>` : ''}
 
-          <div class="psv2-ctrl-block">
-            ${stepHead(sIdx++, 'Wymiar odcinka i ilość')}
-            <div class="psv2-compact-inputs">
-              <div class="psv2-field">
-                <label>Długość (cm)</label>
-                <input type="number" min="5" max="1000" step="1" data-ps-f="lengthCm" value="${esc(state.lengthCm)}" placeholder="150">
-              </div>
-              <div class="psv2-field">
-                <label>Szt.</label>
-                <input type="number" min="1" max="99" step="1" data-ps-f="units" value="${esc(state.units)}">
-              </div>
-              <div class="psv2-field">
-                <label>Dopisek (opcjonalnie)</label>
-                <input type="text" data-ps-f="notes" value="${esc(state.notes)}" placeholder="np. przewód z lewej">
-              </div>
+          <div class="psv2-compact-inputs">
+            <div class="psv2-field">
+              <label>Długość (cm)</label>
+              <input type="number" min="5" max="1000" step="1" data-ps-f="lengthCm" value="${esc(state.lengthCm)}" placeholder="150">
             </div>
-            ${Number(state.lengthCm) > 500 && state.connPattern === 'single' ? `
-              <div class="psv2-inline-checks"><span class="psv2-smart-tip">Powyżej 5 m zalecane zasilanie dwustronne — <button type="button" data-ps-set="connPattern" data-ps-val="double">przełącz</button></span></div>` : ''}
+            <div class="psv2-field">
+              <label>Szt.</label>
+              <input type="number" min="1" max="99" step="1" data-ps-f="units" value="${esc(state.units)}">
+            </div>
+            <div class="psv2-field">
+              <label>Uwagi</label>
+              <input type="text" data-ps-f="notes" value="${esc(state.notes)}" placeholder="np. przewód z lewej">
+            </div>
           </div>
+          ${Number(state.lengthCm) > 500 && state.connPattern === 'single' ? `
+            <div class="psv2-inline-checks"><span class="psv2-smart-tip">Powyżej 5 m zalecane zasilanie z obu końców — <button type="button" data-ps-set="connPattern" data-ps-val="double">przełącz</button></span></div>` : ''}
         `;
       } else if (mode === 'lakierowanie') {
         bodyFields = `
-          <div class="psv2-ctrl-block">
-            ${stepHead(1, 'Poziom powłoki ochronnej')}
-            <div class="psv2-pill-grid is-2">
-              <button type="button" class="psv2-choice-pill${state.lakierTier !== 'ip65' ? ' is-active' : ''}" data-ps-set="lakierTier" data-ps-val="ip54">
-                <strong>Lakierowanie IP54</strong><small>1 warstwa · wilgoć i kuchnia</small>
-              </button>
-              <button type="button" class="psv2-choice-pill${state.lakierTier === 'ip65' ? ' is-active' : ''}" data-ps-set="lakierTier" data-ps-val="ip65">
-                <strong>Lakierowanie IP65</strong><small>Podwójna powłoka · łazienka</small>
-              </button>
+          <div class="psv2-compact-inputs">
+            <div class="psv2-field">
+              <label>Długość (m)</label>
+              <input type="number" min="0.5" max="100" step="0.5" data-ps-f="lakierLenM" value="${esc(state.lakierLenM)}">
             </div>
-          </div>
-
-          <div class="psv2-ctrl-block">
-            ${stepHead(2, 'Metraż i wytyczne')}
-            <div class="psv2-compact-inputs">
-              <div class="psv2-field">
-                <label>Długość (m)</label>
-                <input type="number" min="0.5" max="100" step="0.5" data-ps-f="lakierLenM" value="${esc(state.lakierLenM)}">
-              </div>
-              <div class="psv2-field">
-                <label>Odcinki (szt.)</label>
-                <input type="number" min="1" max="99" step="1" data-ps-f="lakierQty" value="${esc(state.lakierQty)}">
-              </div>
-              <div class="psv2-field">
-                <label>Dopisek (opcjonalnie)</label>
-                <input type="text" data-ps-f="notes" value="${esc(state.notes)}" placeholder="np. pod szafki w kuchni, po lutowaniu">
-              </div>
+            <div class="psv2-field">
+              <label>Szt.</label>
+              <input type="number" min="1" max="99" step="1" data-ps-f="lakierQty" value="${esc(state.lakierQty)}">
+            </div>
+            <div class="psv2-field">
+              <label>Uwagi</label>
+              <input type="text" data-ps-f="notes" value="${esc(state.notes)}" placeholder="np. pod szafki w kuchni, po lutowaniu">
             </div>
           </div>
         `;
       } else if (mode === 'koszulka') {
         bodyFields = `
           <div class="psv2-ctrl-block">
-            ${stepHead(1, 'Zakres wykonania')}
             <div class="psv2-pill-grid is-2">
               <button type="button" class="psv2-choice-pill${state.koszMode !== 'sleeveOnly' ? ' is-active' : ''}" data-ps-set="koszMode" data-ps-val="sleeveSealed">
-                <strong>Koszulka + zaślepki IP65/67</strong><small>10 zł / koniec (20 zł za odcinek)</small>
+                <strong>Gotowy odcinek IP67</strong><small>20 zł / szt. · z zaślepkami</small>
               </button>
               <button type="button" class="psv2-choice-pill${state.koszMode === 'sleeveOnly' ? ' is-active' : ''}" data-ps-set="koszMode" data-ps-val="sleeveOnly">
-                <strong>Samo wciągnięcie w koszulkę</strong><small>Bez zaślepek · wycena / mb</small>
+                <strong>Sama koszulka (wciągnięcie)</strong><small>wycena indywidualna</small>
               </button>
             </div>
           </div>
 
+          ${!isStripProduct ? `
           <div class="psv2-ctrl-block">
-            ${stepHead(2, 'Szerokość koszulki PRO')}
+            <span class="psv2-ctrl-lbl">Szerokość taśmy</span>
             <div class="psv2-pill-grid is-3-tight">
               ${['8', '10', '12'].map((w) => `
                 <button type="button" class="psv2-choice-pill${String(state.koszWidth) === w ? ' is-active' : ''}" data-ps-set="koszWidth" data-ps-val="${w}">
                   <strong>${w} mm</strong><small>${w === '8' ? 'MONO / CCT' : w === '10' ? 'RGB / COB' : 'RGBW'}</small>
                 </button>`).join('')}
             </div>
-          </div>
+          </div>` : ''}
 
-          <div class="psv2-ctrl-block">
-            ${stepHead(3, 'Metraż i wytyczne')}
-            <div class="psv2-compact-inputs">
-              <div class="psv2-field">
-                <label>Długość (m)</label>
-                <input type="number" min="0.5" max="50" step="0.5" data-ps-f="koszLenM" value="${esc(state.koszLenM)}">
-              </div>
-              <div class="psv2-field">
-                <label>Odcinki (szt.)</label>
-                <input type="number" min="1" max="99" step="1" data-ps-f="koszQty" value="${esc(state.koszQty)}">
-              </div>
-              <div class="psv2-field">
-                <label>Dopisek (opcjonalnie)</label>
-                <input type="text" data-ps-f="notes" value="${esc(state.notes)}" placeholder="np. wyjście przewodu z lewej">
-              </div>
+          <div class="psv2-compact-inputs">
+            <div class="psv2-field">
+              <label>Długość (m)</label>
+              <input type="number" min="0.5" max="50" step="0.5" data-ps-f="koszLenM" value="${esc(state.koszLenM)}">
+            </div>
+            <div class="psv2-field">
+              <label>Szt.</label>
+              <input type="number" min="1" max="99" step="1" data-ps-f="koszQty" value="${esc(state.koszQty)}">
+            </div>
+            <div class="psv2-field">
+              <label>Uwagi</label>
+              <input type="text" data-ps-f="notes" value="${esc(state.notes)}" placeholder="np. wyjście przewodu z lewej">
             </div>
           </div>
         `;
@@ -2102,7 +2064,7 @@
           ${!isProfileProduct ? `
           <div class="psv2-ctrl-row-2">
             <div class="psv2-ctrl-block">
-              ${stepHead(1, 'Szerokość profilu')}
+              <span class="psv2-ctrl-lbl">Profil</span>
               <div class="psv2-pill-grid is-2">
                 <button type="button" class="psv2-choice-pill${state.profileClass === 'std' ? ' is-active' : ''}" data-ps-set="profileClass" data-ps-val="std">
                   <strong>Standard ≤ 30 mm</strong><small>9 zł / 15 zł</small>
@@ -2113,7 +2075,7 @@
               </div>
             </div>
             <div class="psv2-ctrl-block">
-              ${stepHead(2, 'Kąt cięcia z kloszem')}
+              <span class="psv2-ctrl-lbl">Kąt cięcia z kloszem</span>
               <div class="psv2-pill-grid is-2">
                 <button type="button" class="psv2-choice-pill${state.angle === '90' ? ' is-active' : ''}" data-ps-set="angle" data-ps-val="90">
                   <strong>Proste 90°</strong><small>${state.profileClass === 'arch' ? '19 zł' : '9 zł'}</small>
@@ -2125,45 +2087,47 @@
             </div>
           </div>` : `
           <div class="psv2-ctrl-block">
-            ${stepHead(1, 'Kąt cięcia z kloszem (profil > 30 mm)')}
+            <span class="psv2-ctrl-lbl">Kąt cięcia z kloszem</span>
             <div class="psv2-pill-grid is-2">
               <button type="button" class="psv2-choice-pill${state.angle === '90' ? ' is-active' : ''}" data-ps-set="angle" data-ps-val="90">
-                <strong>Proste 90°</strong><small>19,00 zł</small>
+                <strong>Proste 90°</strong><small>19 zł</small>
               </button>
               <button type="button" class="psv2-choice-pill${state.angle === '45' ? ' is-active' : ''}" data-ps-set="angle" data-ps-val="45">
-                <strong>Narożnik 45°</strong><small>29,00 zł</small>
+                <strong>Narożnik 45°</strong><small>29 zł</small>
               </button>
             </div>
           </div>`}
 
-          <div class="psv2-ctrl-block">
-            ${stepHead(!isProfileProduct ? 3 : 2, 'Długości odcinków i odpady')}
-            <div class="psv2-form-grid">
-              ${state.segments.map((seg, i) => `
-                <div class="psv2-seg-row${i === 0 ? ' is-first' : ''}" data-seg-idx="${i}">
-                  <div class="psv2-field">
-                    ${i === 0 ? '<label>Długość (cm)</label>' : ''}
-                    <input type="number" min="5" max="300" step="1" data-seg-k="length" value="${esc(seg.length)}" placeholder="142">
-                  </div>
-                  <div class="psv2-field">
-                    ${i === 0 ? '<label>Szt.</label>' : ''}
-                    <input type="number" min="1" max="99" step="1" data-seg-k="pieces" value="${esc(seg.pieces)}">
-                  </div>
-                  ${i === 0
-                    ? '<button type="button" class="psv2-add-seg-btn" data-seg-add>+ Odcinek</button>'
-                    : `<button type="button" class="psv2-seg-rm" data-seg-rm="${i}" aria-label="Usuń odcinek">×</button>`}
-                </div>`).join('')}
-            </div>
+          <div class="psv2-form-grid">
+            ${state.segments.map((seg, i) => `
+              <div class="psv2-seg-row${i === 0 ? ' is-first' : ''}" data-seg-idx="${i}">
+                <div class="psv2-field">
+                  ${i === 0 ? '<label>Długość (cm)</label>' : ''}
+                  <input type="number" min="5" max="300" step="1" data-seg-k="length" value="${esc(seg.length)}" placeholder="142">
+                </div>
+                <div class="psv2-field">
+                  ${i === 0 ? '<label>Szt.</label>' : ''}
+                  <input type="number" min="1" max="99" step="1" data-seg-k="pieces" value="${esc(seg.pieces)}">
+                </div>
+                ${i === 0
+                  ? '<button type="button" class="psv2-add-seg-btn" data-seg-add>+ Odcinek</button>'
+                  : `<button type="button" class="psv2-seg-rm" data-seg-rm="${i}" aria-label="Usuń odcinek">×</button>`}
+              </div>`).join('')}
+          </div>
 
-            <div class="psv2-ciecie-meta" style="margin-top:8px;">
-              <label class="psv2-check-row">
-                <input type="checkbox" data-ps-waste-check ${state.wasteOption === 'tak' ? 'checked' : ''}>
-                <span>Odeślij odpady w paczce${state.wasteOption !== 'tak' && state.segments.every((s) => (Number(s.length) || 0) <= 200) ? ' <em class="psv2-muted-em">(brak = tańsza wysyłka)</em>' : ''}</span>
-              </label>
-              <div class="psv2-field">
-                <input type="text" data-ps-f="notes" value="${esc(state.notes)}" placeholder="Dopisek (opcjonalnie)">
-              </div>
+          <div class="psv2-ctrl-block" style="margin-top:8px;">
+            <span class="psv2-ctrl-lbl">Odpady po cięciu</span>
+            <div class="psv2-pill-grid is-2">
+              <button type="button" class="psv2-choice-pill${state.wasteOption !== 'tak' ? ' is-active' : ''}" data-ps-set="wasteOption" data-ps-val="nie">
+                <strong>Zostaw u nas</strong><small>tańsza wysyłka</small>
+              </button>
+              <button type="button" class="psv2-choice-pill${state.wasteOption === 'tak' ? ' is-active' : ''}" data-ps-set="wasteOption" data-ps-val="tak">
+                <strong>Odeślij w paczce</strong><small>razem z zamówieniem</small>
+              </button>
             </div>
+          </div>
+          <div class="psv2-field">
+            <input type="text" data-ps-f="notes" value="${esc(state.notes)}" placeholder="Uwagi (opcjonalnie)">
           </div>
         `;
       } else if (mode === 'montaz') {
@@ -2173,29 +2137,27 @@
           { id: 'spod', label: 'Od spodu' },
           { id: 'dwustronne', label: 'Oba końce' }
         ];
+        const cutPrice = state.profileClass === 'arch' || state.stripRows === 2 ? 19 : 9;
         bodyFields = `
-          <div class="psv2-ctrl-block">
-            ${stepHead(1, 'Długość gotowej oprawy')}
-            <div class="psv2-form-grid">
-              ${state.segments.map((seg, i) => `
-                <div class="psv2-seg-row${i === 0 ? ' is-first' : ''}" data-seg-idx="${i}">
-                  <div class="psv2-field">
-                    ${i === 0 ? '<label>Długość (cm)</label>' : ''}
-                    <input type="number" min="10" max="300" step="1" data-seg-k="length" value="${esc(seg.length)}" placeholder="142">
-                  </div>
-                  <div class="psv2-field">
-                    ${i === 0 ? '<label>Szt.</label>' : ''}
-                    <input type="number" min="1" max="99" step="1" data-seg-k="pieces" value="${esc(seg.pieces)}">
-                  </div>
-                  ${i === 0
-                    ? '<button type="button" class="psv2-add-seg-btn" data-seg-add>+ Oprawa</button>'
-                    : `<button type="button" class="psv2-seg-rm" data-seg-rm="${i}" aria-label="Usuń oprawę">×</button>`}
-                </div>`).join('')}
-            </div>
+          <div class="psv2-form-grid">
+            ${state.segments.map((seg, i) => `
+              <div class="psv2-seg-row${i === 0 ? ' is-first' : ''}" data-seg-idx="${i}">
+                <div class="psv2-field">
+                  ${i === 0 ? '<label>Długość oprawy (cm)</label>' : ''}
+                  <input type="number" min="10" max="300" step="1" data-seg-k="length" value="${esc(seg.length)}" placeholder="142">
+                </div>
+                <div class="psv2-field">
+                  ${i === 0 ? '<label>Szt.</label>' : ''}
+                  <input type="number" min="1" max="99" step="1" data-seg-k="pieces" value="${esc(seg.pieces)}">
+                </div>
+                ${i === 0
+                  ? '<button type="button" class="psv2-add-seg-btn" data-seg-add>+ Oprawa</button>'
+                  : `<button type="button" class="psv2-seg-rm" data-seg-rm="${i}" aria-label="Usuń oprawę">×</button>`}
+              </div>`).join('')}
           </div>
 
-          <div class="psv2-ctrl-block">
-            ${stepHead(2, 'Wyjście przewodu')}
+          <div class="psv2-ctrl-block" style="margin-top:8px;">
+            <span class="psv2-ctrl-lbl">Wyjście przewodu</span>
             <div class="psv2-pill-grid is-4-tight">
               ${exits.map((ex) => `
                 <button type="button" class="psv2-choice-pill${state.wireExit === ex.id ? ' is-active' : ''}" data-ps-set="wireExit" data-ps-val="${ex.id}">
@@ -2205,32 +2167,28 @@
           </div>
 
           <div class="psv2-ctrl-block">
-            ${stepHead(3, 'Dodatki i uwagi')}
-            <div class="psv2-inline-checks">
-              <label class="psv2-check-row">
-                <input type="checkbox" data-ps-rows-check ${state.stripRows === 2 ? 'checked' : ''}>
-                <span>2 taśmy w profilu</span>
-              </label>
-              <label class="psv2-check-row">
-                <input type="checkbox" data-ps-f="bundleCut" ${state.bundleCut ? 'checked' : ''}>
-                <span>+ Cięcie 90° (${state.profileClass === 'arch' || state.stripRows === 2 ? '19 zł' : '9 zł'})</span>
-              </label>
-              <label class="psv2-check-row">
-                <input type="checkbox" data-ps-f="bundleSolder" ${state.bundleSolder ? 'checked' : ''}>
-                <span>+ Lutowanie (${rate.price} zł)</span>
-              </label>
-              <label class="psv2-check-row">
-                <input type="checkbox" data-ps-waste-check ${state.wasteOption === 'tak' ? 'checked' : ''}>
-                <span>Odeślij odpady</span>
-              </label>
+            <span class="psv2-ctrl-lbl">Opcje dodatkowe</span>
+            <div class="psv2-pill-grid is-4-tight">
+              <button type="button" class="psv2-choice-pill is-toggle${state.stripRows === 2 ? ' is-active' : ''}" data-ps-set="stripRows" data-ps-val="${state.stripRows === 2 ? 1 : 2}">
+                <strong>2 taśmy</strong><small>${state.stripRows === 2 ? 'wybrane' : 'w profilu'}</small>
+              </button>
+              <button type="button" class="psv2-choice-pill is-toggle${state.bundleCut ? ' is-active' : ''}" data-ps-toggle="bundleCut">
+                <strong>+ Cięcie 90°</strong><small>+${cutPrice} zł</small>
+              </button>
+              <button type="button" class="psv2-choice-pill is-toggle${state.bundleSolder ? ' is-active' : ''}" data-ps-toggle="bundleSolder">
+                <strong>+ Lutowanie</strong><small>+${rate.price} zł</small>
+              </button>
+              <button type="button" class="psv2-choice-pill is-toggle${state.wasteOption === 'tak' ? ' is-active' : ''}" data-ps-set="wasteOption" data-ps-val="${state.wasteOption === 'tak' ? 'nie' : 'tak'}">
+                <strong>Odpady</strong><small>${state.wasteOption === 'tak' ? 'odeślij' : 'zostaw'}</small>
+              </button>
             </div>
-            <div class="psv2-field" style="margin-top:7px;">
-              <input type="text" data-ps-f="notes" value="${esc(state.notes)}" placeholder="Dopisek (opcjonalnie)">
-            </div>
+          </div>
+          <div class="psv2-field">
+            <input type="text" data-ps-f="notes" value="${esc(state.notes)}" placeholder="Uwagi (opcjonalnie)">
           </div>
         `;
       } else {
-        // mode === 'akcesoria' — crisp 3-step single-task flow (zero overlapping forms, zero repeated labels!)
+        // mode === 'akcesoria' — crisp pill-only single-task selector (no step numbers, no repeated headers)
         const accMode = state.accMode || 'dc';
         const isDigital = accMode === 'pair' && state.pairType === 'digital';
         const wireChoices = [
@@ -2248,13 +2206,12 @@
         ];
         bodyFields = `
           <div class="psv2-ctrl-block">
-            ${stepHead(1, 'Wybierz usługę')}
             <div class="psv2-pill-grid is-3-tight">
               <button type="button" class="psv2-choice-pill${accMode === 'dc' ? ' is-active' : ''}" data-ps-set="accMode" data-ps-val="dc">
-                <strong>Wtyk / gniazdo DC</strong><small>9 zł / szt.</small>
+                <strong>Wtyk / gniazdo DC</strong><small>9 zł</small>
               </button>
               <button type="button" class="psv2-choice-pill${accMode === 'pair' ? ' is-active' : ''}" data-ps-set="accMode" data-ps-val="pair">
-                <strong>Parowanie + zasilacz</strong><small>29 zł / kpl.</small>
+                <strong>Parowanie + zasilacz</strong><small>29 zł</small>
               </button>
               <button type="button" class="psv2-choice-pill${accMode === 'custom' ? ' is-active' : ''}" data-ps-set="accMode" data-ps-val="custom">
                 <strong>Wycena indywidualna</strong><small>1 zł / szt.</small>
@@ -2263,33 +2220,29 @@
           </div>
 
           ${accMode === 'dc' ? `
-          <div class="psv2-ctrl-block">
-            ${stepHead(2, 'Typ złącza i długość przewodu')}
-            <div class="psv2-acc-wire-row">
-              <div class="psv2-acc-wire-kind">
-                <div class="psv2-pill-grid is-2">
-                  <button type="button" class="psv2-choice-pill${state.dcKind !== 'gniazdo' ? ' is-active' : ''}" data-ps-set="dcKind" data-ps-val="wtyk">
-                    <strong>Wtyk</strong><small>męski</small>
-                  </button>
-                  <button type="button" class="psv2-choice-pill${state.dcKind === 'gniazdo' ? ' is-active' : ''}" data-ps-set="dcKind" data-ps-val="gniazdo">
-                    <strong>Gniazdo</strong><small>żeńskie</small>
-                  </button>
-                </div>
+          <div class="psv2-acc-wire-row">
+            <div class="psv2-acc-wire-kind">
+              <div class="psv2-pill-grid is-2">
+                <button type="button" class="psv2-choice-pill${state.dcKind !== 'gniazdo' ? ' is-active' : ''}" data-ps-set="dcKind" data-ps-val="wtyk">
+                  <strong>Wtyk</strong><small>męski</small>
+                </button>
+                <button type="button" class="psv2-choice-pill${state.dcKind === 'gniazdo' ? ' is-active' : ''}" data-ps-set="dcKind" data-ps-val="gniazdo">
+                  <strong>Gniazdo</strong><small>żeńskie</small>
+                </button>
               </div>
-              <div class="psv2-acc-wire-len">
-                <div class="psv2-pill-grid is-4-tight">
-                  ${wireChoices.map((w) => `
-                    <button type="button" class="psv2-choice-pill${Number(state.dcWireCm) === w.cm ? ' is-active' : ''}" data-ps-set="dcWireCm" data-ps-val="${w.cm}">
-                      <strong>${w.cm} cm</strong><small>${w.sub}</small>
-                    </button>`).join('')}
-                </div>
+            </div>
+            <div class="psv2-acc-wire-len">
+              <div class="psv2-pill-grid is-4-tight">
+                ${wireChoices.map((w) => `
+                  <button type="button" class="psv2-choice-pill${Number(state.dcWireCm) === w.cm ? ' is-active' : ''}" data-ps-set="dcWireCm" data-ps-val="${w.cm}">
+                    <strong>${w.cm} cm</strong><small>${w.sub}</small>
+                  </button>`).join('')}
               </div>
             </div>
           </div>` : ''}
 
           ${accMode === 'pair' ? `
           <div class="psv2-ctrl-block">
-            ${stepHead(2, 'Typ sterowania i przewód zasilacza')}
             <div class="psv2-pill-grid is-5">
               ${pairTypes.map((pt) => `
                 <button type="button" class="psv2-choice-pill${state.pairType === pt.id ? ' is-active' : ''}" data-ps-set="pairType" data-ps-val="${pt.id}">
@@ -2313,33 +2266,30 @@
             </div>
           </div>` : ''}
 
-          <div class="psv2-ctrl-block">
-            ${stepHead(accMode === 'custom' ? 2 : 3, accMode === 'custom' ? 'Ustalona kwota i opis zlecenia' : 'Ilość i dopisek dla pracowni')}
-            <div class="psv2-acc-inputs">
-              ${accMode === 'dc' ? `
-              <div class="psv2-field psv2-field--qty">
-                <label>Ilość (szt.)</label>
-                <input type="number" min="1" max="99" step="1" data-ps-f="dcQty" value="${esc(state.dcQty)}">
-              </div>` : ''}
-              ${accMode === 'pair' ? `
-              <div class="psv2-field psv2-field--qty">
-                <label>Komplety</label>
-                <input type="number" min="1" max="99" step="1" data-ps-f="pairQty" value="${esc(state.pairQty)}">
-              </div>` : ''}
-              ${isDigital ? `
-              <div class="psv2-field psv2-field--qty">
-                <label>Odcinek (m)</label>
-                <input type="number" min="1" max="30" step="0.5" data-ps-f="digitalLenM" value="${esc(state.digitalLenM)}">
-              </div>` : ''}
-              ${accMode === 'custom' ? `
-              <div class="psv2-field psv2-field--qty">
-                <label>Kwota (zł)</label>
-                <input type="number" min="1" max="9999" step="1" data-ps-f="customPln" value="${esc(state.customPln)}">
-              </div>` : ''}
-              <div class="psv2-field psv2-field--grow">
-                <label>Uwagi (opcjonalnie)</label>
-                <input type="text" data-ps-f="notes" value="${esc(state.notes)}" placeholder="${isDigital ? 'np. tryb RGB/RGBW, płynne zapalanie 2 s' : 'np. strefa 1 blat, nr wyceny'}">
-              </div>
+          <div class="psv2-acc-inputs">
+            ${accMode === 'dc' ? `
+            <div class="psv2-field psv2-field--qty">
+              <label>Szt.</label>
+              <input type="number" min="1" max="99" step="1" data-ps-f="dcQty" value="${esc(state.dcQty)}">
+            </div>` : ''}
+            ${accMode === 'pair' ? `
+            <div class="psv2-field psv2-field--qty">
+              <label>Kpl.</label>
+              <input type="number" min="1" max="99" step="1" data-ps-f="pairQty" value="${esc(state.pairQty)}">
+            </div>` : ''}
+            ${isDigital ? `
+            <div class="psv2-field psv2-field--qty">
+              <label>Odcinek (m)</label>
+              <input type="number" min="1" max="30" step="0.5" data-ps-f="digitalLenM" value="${esc(state.digitalLenM)}">
+            </div>` : ''}
+            ${accMode === 'custom' ? `
+            <div class="psv2-field psv2-field--qty">
+              <label>Kwota (zł)</label>
+              <input type="number" min="1" max="9999" step="1" data-ps-f="customPln" value="${esc(state.customPln)}">
+            </div>` : ''}
+            <div class="psv2-field psv2-field--grow">
+              <label>Uwagi</label>
+              <input type="text" data-ps-f="notes" value="${esc(state.notes)}" placeholder="${isDigital ? 'np. tryb RGB/RGBW, płynne zapalanie 2 s' : 'np. strefa 1 blat, nr wyceny'}">
             </div>
           </div>
         `;
@@ -2522,16 +2472,16 @@
 
     const tabs = isStripProduct
       ? [
-          { mode: 'lutowanie', label: 'Lutowanie', sub: 'od 9 zł · +15 cm', icon: 'solder' },
-          { mode: 'montaz', label: 'Montaż w profilu', sub: '25 zł / mb', icon: 'profile' },
-          { mode: 'akcesoria', label: 'Wtyk i parowanie', sub: '9 zł / 29 zł', icon: 'plug' },
-          { mode: 'lakierowanie', label: 'Lakierowanie IP', sub: 'IP54 / IP65 · powłoka PCB', icon: 'shield' },
-          { mode: 'koszulka', label: 'Koszulka silikonowa', sub: 'IP65/67 · od 10 zł / koniec', icon: 'tube' }
+          { mode: 'lutowanie', label: 'Lutowanie', sub: 'od 9 zł', icon: 'solder' },
+          { mode: 'montaz', label: 'Montaż', sub: '25 zł / mb', icon: 'profile' },
+          { mode: 'akcesoria', label: 'Wtyk i pilot', sub: '9 / 29 zł', icon: 'plug' },
+          { mode: 'lakierowanie', label: 'Lakier IP54', sub: 'wycena', icon: 'shield' },
+          { mode: 'koszulka', label: 'Koszulka IP67', sub: '20 zł / odc.', icon: 'tube' }
         ]
       : [
           { mode: 'ciecie', label: 'Docinanie 90° / 45°', sub: '19 zł / 29 zł', icon: 'cut' },
           { mode: 'montaz', label: 'Montaż w profilu', sub: '25 zł / mb', icon: 'profile' },
-          { mode: 'akcesoria', label: 'Wtyk i parowanie', sub: '9 zł / 29 zł', icon: 'plug' }
+          { mode: 'akcesoria', label: 'Wtyk i pilot', sub: '9 / 29 zł', icon: 'plug' }
         ];
 
     const targets = $$('#main .grid__col').filter((col) =>
@@ -2638,11 +2588,11 @@
     if (!wb) return;
     const modes = [
       { id: 'lutowanie', label: 'Lutowanie', icon: 'solder' },
-      { id: 'lakierowanie', label: 'Lakierowanie IP', icon: 'shield' },
-      { id: 'koszulka', label: 'Koszulka silikonowa', icon: 'tube' },
+      { id: 'lakierowanie', label: 'Lakier IP54', icon: 'shield' },
+      { id: 'koszulka', label: 'Koszulka IP67', icon: 'tube' },
       { id: 'ciecie', label: 'Docinanie', icon: 'cut' },
       { id: 'montaz', label: 'Montaż', icon: 'profile' },
-      { id: 'akcesoria', label: 'Wtyk i parowanie', icon: 'plug' }
+      { id: 'akcesoria', label: 'Wtyk i pilot', icon: 'plug' }
     ];
     const hashMode = (location.hash || '').replace('#', '').trim();
     let activeMode = modes.some((m) => m.id === hashMode) ? hashMode : 'lutowanie';

@@ -6316,25 +6316,115 @@ body[data-theme="dark"] .psv2-step-num {
   color: #ffffff !important;
 }
 
-/* 5 service tabs on LED strip PDPs: crisp 6-col grid (3 top x span 2, 2 bottom x span 3 — flush left & right!) */
+/* 5 service tabs in 1 clean horizontal row on PC & Tablet; smart 2+2+1 grid on Mobile! */
 .psv2-pdp-tabs.is-cols-5 {
   display: grid !important;
-  grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
-  gap: 8px !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  gap: 7px !important;
 }
-.psv2-pdp-tabs.is-cols-5 > .psv2-pdp-tab:nth-child(-n+3) {
-  grid-column: span 2 !important;
+.psv2-pdp-tabs.is-cols-5 > .psv2-pdp-tab {
+  position: relative !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  padding: 9px 10px 9px 10px !important;
+  min-height: 70px !important;
+  text-align: left !important;
 }
-.psv2-pdp-tabs.is-cols-5 > .psv2-pdp-tab:nth-child(n+4) {
-  grid-column: span 3 !important;
+.psv2-pdp-tabs.is-cols-5 > .psv2-pdp-tab .psv2-pdp-tab__ico {
+  width: 26px !important;
+  height: 26px !important;
+  flex: 0 0 26px !important;
+  border-radius: 7px !important;
 }
-@media (max-width: 640px) {
+.psv2-pdp-tabs.is-cols-5 > .psv2-pdp-tab .psv2-pdp-tab__ico svg {
+  width: 14px !important;
+  height: 14px !important;
+}
+.psv2-pdp-tabs.is-cols-5 > .psv2-pdp-tab .psv2-pdp-tab__chev {
+  position: absolute !important;
+  top: 10px !important;
+  right: 9px !important;
+  width: 13px !important;
+  height: 13px !important;
+  margin: 0 !important;
+}
+.psv2-pdp-tabs.is-cols-5 > .psv2-pdp-tab .psv2-pdp-tab__txt {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 1px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+.psv2-pdp-tabs.is-cols-5 > .psv2-pdp-tab .psv2-pdp-tab__txt strong {
+  font-size: 11.8px !important;
+  font-weight: 800 !important;
+  line-height: 1.18 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+.psv2-pdp-tabs.is-cols-5 > .psv2-pdp-tab .psv2-pdp-tab__txt small {
+  font-size: 10.6px !important;
+  font-weight: 700 !important;
+  line-height: 1.15 !important;
+  white-space: nowrap !important;
+}
+@media (min-width: 1024px) and (max-width: 1220px) {
   .psv2-pdp-tabs.is-cols-5 {
-    grid-template-columns: 1fr !important;
+    gap: 5px !important;
   }
   .psv2-pdp-tabs.is-cols-5 > .psv2-pdp-tab {
+    padding: 8px 7px !important;
+  }
+  .psv2-pdp-tabs.is-cols-5 > .psv2-pdp-tab .psv2-pdp-tab__txt strong {
+    font-size: 10.8px !important;
+  }
+  .psv2-pdp-tabs.is-cols-5 > .psv2-pdp-tab .psv2-pdp-tab__txt small {
+    font-size: 9.8px !important;
+  }
+}
+@media (max-width: 639.98px) {
+  .psv2-pdp-tabs.is-cols-5 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 7px !important;
+  }
+  .psv2-pdp-tabs.is-cols-5 > .psv2-pdp-tab {
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 8px !important;
+    min-height: 50px !important;
+    padding: 8px 26px 8px 10px !important;
+  }
+  .psv2-pdp-tabs.is-cols-5 > .psv2-pdp-tab:nth-child(5) {
     grid-column: 1 / -1 !important;
   }
+  .psv2-pdp-tabs.is-cols-5 > .psv2-pdp-tab .psv2-pdp-tab__chev {
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+    right: 9px !important;
+  }
+  .psv2-pdp-tabs.is-cols-5 > .psv2-pdp-tab[aria-expanded="true"] .psv2-pdp-tab__chev {
+    transform: translateY(-50%) rotate(180deg) !important;
+  }
+  .psv2-pdp-tabs.is-cols-5 > .psv2-pdp-tab .psv2-pdp-tab__txt strong {
+    font-size: 12.2px !important;
+  }
+  .psv2-pdp-tabs.is-cols-5 > .psv2-pdp-tab .psv2-pdp-tab__txt small {
+    font-size: 11px !important;
+  }
+}
+
+/* Toggle-style pill buttons replacing legacy checkboxes */
+.psv2-choice-pill.is-toggle {
+  position: relative !important;
+}
+.psv2-choice-pill.is-toggle.is-active strong::before {
+  content: "✓ " !important;
+  color: var(--ps-accent) !important;
+  font-weight: 800 !important;
 }
 
 /* Crisp balanced footer actions: equal-height outline secondary + orange primary in 1 clean row on PC */
