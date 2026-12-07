@@ -286,14 +286,17 @@
   dropdown.setAttribute('aria-label', 'Nasze usługi LED');
   dropdown.innerHTML =
     `<div class="psv2-dd-head">
-      <strong>Usługi LED</strong>
+      <div class="psv2-dd-head__txt">
+        <strong>Usługi LED PRESCOT</strong>
+        <span>Przygotowanie taśm, profili i sterowania w Giżycku</span>
+      </div>
       <button type="button" class="psv2-dd-close" data-ps-act="close-dd" aria-label="Zamknij menu usług">×</button>
     </div>
     <div class="psv2-dd-cards">
       ${DATA.services.map((s) => `
         <a class="psv2-dd-card psv2-dd-card--link" href="${s.url}">
           <div class="psv2-dd-card__ico">${ICONS[s.icon] || ICONS.wrench}</div>
-          <div>
+          <div class="psv2-dd-card__body">
             <div class="psv2-dd-card__top">
               <span class="psv2-dd-card__title">${esc(s.menuTitle)}</span>
               <span class="psv2-price-pill">${esc(s.priceBadge)}</span>
@@ -303,48 +306,39 @@
         </a>`).join('')}
     </div>
     <div class="psv2-dd-foot">
+      <span class="psv2-dd-foot__meta">Przedpłata · realizacja +1–4 dni rob.</span>
       <a class="psv2-dd-all" href="${DATA.hubUrl}"><span>Wszystkie usługi i cennik</span>${ICONS.arrow}</a>
     </div>`;
   document.body.append(dropdown);
 
   let activeTrigger = null;
-  let hoverCloseTimer = null;
-  let openedViaHoverAt = 0;
 
   function positionDropdown(trigger) {
     if (!trigger) return;
     const r = trigger.getBoundingClientRect();
     const vw = window.innerWidth;
-    const ddW = Math.min(472, vw - 24);
+    const isNarrow = vw < 680;
+    const ddW = isNarrow ? Math.min(440, vw - 20) : Math.min(680, vw - 24);
     const top = Math.min(window.innerHeight - 160, Math.max(52, r.bottom + 8));
-    const left = vw <= 575.98 ? 12 : Math.min(vw - ddW - 12, Math.max(12, r.right - ddW));
+    const left = isNarrow
+      ? Math.round((vw - ddW) / 2)
+      : Math.min(vw - ddW - 12, Math.max(12, r.right - ddW));
     dropdown.style.top = `${Math.round(top)}px`;
     dropdown.style.left = `${Math.round(left)}px`;
     dropdown.style.width = `${Math.round(ddW)}px`;
   }
 
-  function openDropdown(trigger, viaHover = false) {
-    clearTimeout(hoverCloseTimer);
-    const wasHidden = dropdown.hidden || activeTrigger !== trigger;
+  function openDropdown(trigger) {
     activeTrigger = trigger;
     positionDropdown(trigger);
     dropdown.hidden = false;
-    if (viaHover && wasHidden) openedViaHoverAt = Date.now();
-    else if (!viaHover) openedViaHoverAt = 0;
     $$('.psv2-nav-trigger, .psv2-mob-trigger').forEach((b) => b.setAttribute('aria-expanded', String(b === trigger)));
   }
 
   function closeDropdown() {
-    clearTimeout(hoverCloseTimer);
-    openedViaHoverAt = 0;
     dropdown.hidden = true;
     $$('.psv2-nav-trigger, .psv2-mob-trigger').forEach((b) => b.setAttribute('aria-expanded', 'false'));
     activeTrigger = null;
-  }
-
-  function scheduleCloseDropdown() {
-    clearTimeout(hoverCloseTimer);
-    hoverCloseTimer = setTimeout(closeDropdown, 170);
   }
 
   function setupHeader() {
@@ -392,8 +386,8 @@
       }
 
       utilRight.innerHTML = `
-        <button type="button" class="psv2-nav-trigger psv2-kinetic" aria-expanded="false" aria-controls="psv2-services-dropdown">
-          ${ICONS.wrench}${flipText('Usługi', 'Cennik')}${ICONS.chev}
+        <button type="button" class="psv2-nav-trigger" aria-expanded="false" aria-controls="psv2-services-dropdown">
+          ${ICONS.wrench}<span>Usługi</span>${ICONS.chev}
         </button>`;
     }
 
@@ -409,39 +403,17 @@
 
     const pcTrigger = $('.psv2-nav-trigger', header);
     const mobTrigger = $('.psv2-mob-trigger', header);
-    if (pcTrigger) {
-      pcTrigger.addEventListener('pointerenter', (e) => {
-        if (e.pointerType === 'mouse') openDropdown(pcTrigger, true);
-      });
-      pcTrigger.addEventListener('pointerleave', (e) => {
-        if (e.pointerType === 'mouse') scheduleCloseDropdown();
-      });
-      pcTrigger.addEventListener('click', (e) => {
+    const bindTrigger = (btn) => {
+      if (!btn) return;
+      btn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        if (!dropdown.hidden && activeTrigger === pcTrigger) {
-          if (Date.now() - openedViaHoverAt < 650) {
-            openedViaHoverAt = 0;
-            return;
-          }
-          closeDropdown();
-        } else {
-          openDropdown(pcTrigger, false);
-        }
+        if (!dropdown.hidden && activeTrigger === btn) closeDropdown();
+        else openDropdown(btn);
       });
-    }
-    if (mobTrigger) {
-      mobTrigger.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        if (!dropdown.hidden && activeTrigger === mobTrigger) closeDropdown();
-        else openDropdown(mobTrigger);
-      });
-    }
-    dropdown.addEventListener('pointerenter', () => clearTimeout(hoverCloseTimer));
-    dropdown.addEventListener('pointerleave', (e) => {
-      if (e.pointerType === 'mouse') scheduleCloseDropdown();
-    });
+    };
+    bindTrigger(pcTrigger);
+    bindTrigger(mobTrigger);
 
     window.addEventListener('resize', () => { if (!dropdown.hidden && activeTrigger) positionDropdown(activeTrigger); });
     window.addEventListener('scroll', () => { if (!dropdown.hidden && activeTrigger) positionDropdown(activeTrigger); }, { passive: true });
@@ -3304,7 +3276,7 @@
     const COLOR_GROUPS = [
       {
         id: 'warm',
-        label: 'Ciepła · przytulna',
+        label: 'Ciepła',
         items: [
           { k: 2700, dot: '#f59e0b', avail: false, name: 'Ciepła 2700K' },
           { k: 3000, dot: '#fbbf24', avail: true,  name: 'Ciepła 3000K' },
@@ -3313,10 +3285,10 @@
       },
       {
         id: 'neutral',
-        label: 'Neutralna · dzienna',
+        label: 'Neutralna',
         items: [
           { k: 4000, dot: '#fef9c3', avail: true,  name: 'Neutralna 4000K' },
-          { k: 5000, dot: '#f8fafc', avail: false, name: 'Dzienna 5000K' }
+          { k: 5000, dot: '#f8fafc', avail: false, name: 'Neutralna 5000K' }
         ]
       },
       {
@@ -3325,7 +3297,7 @@
         items: [
           { k: 5700, dot: '#e0f2fe', avail: false, name: 'Chłodna 5700K' },
           { k: 6000, dot: '#bae6fd', avail: false, name: 'Chłodna 6000K' },
-          { k: 6500, dot: '#7dd3fc', avail: true,  name: 'Zimna 6500K' }
+          { k: 6500, dot: '#7dd3fc', avail: true,  name: 'Chłodna 6500K' }
         ]
       }
     ];
@@ -3334,8 +3306,7 @@
       {
         id: 'soft',
         bars: 1,
-        label: 'Delikatne',
-        ctx: 'nastrój · ',
+        label: 'Lekkie',
         range: '460–550 lm/m',
         items: [
           { id: '3.2-460', w: '3.2', lm: 460, avail: false, priceFactor: 0.92 },
@@ -3346,7 +3317,6 @@
         id: 'mid',
         bars: 2,
         label: 'Średnie',
-        ctx: 'blaty · ',
         range: '980–1100 lm/m',
         items: [
           { id: '7.2-980',  w: '7.2', lm: 980,  avail: false, priceFactor: 1.25 },
@@ -3360,7 +3330,6 @@
         id: 'strong',
         bars: 3,
         label: 'Mocne',
-        ctx: 'główne · ',
         range: '1750 lm/m',
         items: [
           { id: '11-1750', w: '11', lm: 1750, avail: true,  priceFactor: 1.62 },
@@ -3380,10 +3349,17 @@
       kelvin: 4000,
       tier: 'soft',
       powerId: '3.5-550',
-      rollId: '1m-50'
+      rollId: '1m-50',
+      open: false
     };
 
     const mounts = [];
+
+    // Dedicated native <dialog> bottom-sheet/modal for Mobile & Tablet (< 1024px)
+    const varDlg = document.createElement('dialog');
+    varDlg.className = 'psv2-var-dialog';
+    varDlg.setAttribute('aria-label', 'Wybór wariantu taśmy LED');
+    document.body.append(varDlg);
 
     // 1. Desktop PC right column (grid-row: 3, directly above 1-row Buy Box)
     const pcCol = $('#main.context-2 .grid__col:has(> [data-module-name="product_actions"]):has(> [data-module-name="product_prices"]):not(.hidden-lg-only)');
@@ -3420,12 +3396,12 @@
       const tier = BRIGHTNESS_TIERS.find((t) => t.id === vState.tier) || BRIGHTNESS_TIERS[0];
       const pwr = tier.items.find((x) => x.id === vState.powerId) || tier.items[0];
       const roll = ROLLS.find((r) => r.id === vState.rollId) || ROLLS[0];
-      return { col, tier, pwr, roll };
+      const priceVal = Math.round(roll.basePrice * pwr.priceFactor);
+      return { col, tier, pwr, roll, priceVal };
     }
 
     function syncPageProduct() {
-      const { col, pwr, roll } = getActiveItems();
-      const priceVal = Math.round(roll.basePrice * pwr.priceFactor);
+      const { col, pwr, roll, priceVal } = getActiveItems();
       const priceStr = pln(priceVal);
       const fullTitle = `Taśma LED Delux slim LB 24V 160led/m SMD2835 ${pwr.w}W/m ${col.k}K IP20 ${pwr.lm}lm/m 4mm CRI80 PL7Y ${roll.id === '10m' ? '10m' : '50m'}`;
 
@@ -3452,100 +3428,196 @@
       });
     }
 
-    function renderAll() {
+    function buildPickerSectionsHtml() {
       const { pwr } = getActiveItems();
       const activeTier = BRIGHTNESS_TIERS.find((t) => t.id === vState.tier) || BRIGHTNESS_TIERS[0];
-      const markup = `
-        <section class="psv2-var-card" aria-label="Wybór wariantu taśmy LED">
-          <div class="psv2-var-sec">
-            <div class="psv2-var-sec__head">
-              <span class="psv2-var-sec__title">Barwa światła</span>
-            </div>
-            <div class="psv2-var-color-bands">
-              ${COLOR_GROUPS.map((grp) => `
-                <div class="psv2-var-band" data-band="${grp.id}">
-                  <span class="psv2-var-band__lbl">${grp.label}</span>
-                  <div class="psv2-var-band__pills">
-                    ${grp.items.map((it) => `
-                      <button type="button" class="psv2-vp${vState.kelvin === it.k ? ' is-active' : ''}${!it.avail && vState.kelvin !== it.k ? ' is-alt' : ''}" data-var-kelvin="${it.k}" aria-pressed="${vState.kelvin === it.k}">
-                        <span class="psv2-vp-dot" style="background:${it.dot};"></span><span>${it.k}K</span>
-                      </button>`).join('')}
-                  </div>
-                </div>`).join('')}
-            </div>
+      return `
+        <div class="psv2-var-sec">
+          <div class="psv2-var-sec__head">
+            <span class="psv2-var-sec__title">Barwa światła</span>
           </div>
-
-          <div class="psv2-var-sec">
-            <div class="psv2-var-sec__head">
-              <span class="psv2-var-sec__title">Jasność i moc</span>
-              ${renderHelpPopover('Jak dobrać jasność?', 'Delikatne (460–550 lm/m) do podświetleń dekoracyjnych i wnęk, Średnie (980–1100 lm/m) pod szafki kuchenne i sufity, Mocne (1750 lm/m) jako główne światło w profilu aluminiowym.')}
-            </div>
-            <div class="psv2-var-tier-row" role="tablist" aria-label="Poziom jasności światła">
-              ${BRIGHTNESS_TIERS.map((t) => `
-                <button type="button" role="tab" aria-selected="${vState.tier === t.id}" class="psv2-var-tier${vState.tier === t.id ? ' is-active' : ''}" data-var-tier="${t.id}">
-                  <span class="psv2-var-tier__top">${barIco(t.bars)}<strong>${t.label}</strong></span>
-                  <small><span class="psv2-tier-ctx">${t.ctx}</span>${t.range}</small>
-                </button>`).join('')}
-            </div>
-            <div class="psv2-var-power-pills">
-              ${activeTier.items.map((it) => `
-                <button type="button" class="psv2-vp psv2-vp--pwr${vState.powerId === it.id ? ' is-active' : ''}${!it.avail && vState.powerId !== it.id ? ' is-alt' : ''}" data-var-power="${it.id}" aria-pressed="${vState.powerId === it.id}">
-                  <strong>${it.lm} lm/m</strong><span class="psv2-vp-sep">·</span><span>${it.w} W/m</span>
-                </button>`).join('')}
-            </div>
+          <div class="psv2-var-color-bands">
+            ${COLOR_GROUPS.map((grp) => `
+              <div class="psv2-var-band" data-band="${grp.id}">
+                <span class="psv2-var-band__lbl">${grp.label}</span>
+                <div class="psv2-var-band__pills">
+                  ${grp.items.map((it) => `
+                    <button type="button" class="psv2-vp${vState.kelvin === it.k ? ' is-active' : ''}${!it.avail && vState.kelvin !== it.k ? ' is-alt' : ''}" data-var-kelvin="${it.k}" aria-pressed="${vState.kelvin === it.k}">
+                      <span class="psv2-vp-dot" style="background:${it.dot};"></span><span>${it.k}K</span>
+                    </button>`).join('')}
+                </div>
+              </div>`).join('')}
           </div>
+        </div>
 
-          <div class="psv2-var-sec">
-            <div class="psv2-var-sec__head">
-              <span class="psv2-var-sec__title">Długość / rolka</span>
-            </div>
-            <div class="psv2-var-roll-pills">
-              ${ROLLS.map((r) => {
-                const pr = Math.round(r.basePrice * pwr.priceFactor);
-                return `
-                  <button type="button" class="psv2-vp psv2-vp--roll${vState.rollId === r.id ? ' is-active' : ''}${!r.avail && vState.rollId !== r.id ? ' is-alt' : ''}" data-var-roll="${r.id}" aria-pressed="${vState.rollId === r.id}">
-                    <strong>${r.label}</strong><span class="psv2-vp-price">${pln(pr)}</span>
-                  </button>`;
-              }).join('')}
-            </div>
+        <div class="psv2-var-sec">
+          <div class="psv2-var-sec__head">
+            <span class="psv2-var-sec__title">Jasność i moc</span>
+            ${renderHelpPopover('Jak dobrać jasność?', 'Lekkie (460–550 lm/m) do podświetleń dekoracyjnych i wnęk, Średnie (980–1100 lm/m) pod szafki i sufity, Mocne (1750 lm/m) jako główne światło w profilu aluminiowym.')}
           </div>
-        </section>`;
+          <div class="psv2-var-tier-row" role="tablist" aria-label="Poziom jasności światła">
+            ${BRIGHTNESS_TIERS.map((t) => `
+              <button type="button" role="tab" aria-selected="${vState.tier === t.id}" class="psv2-var-tier${vState.tier === t.id ? ' is-active' : ''}" data-var-tier="${t.id}">
+                <span class="psv2-var-tier__top">${barIco(t.bars)}<strong>${t.label}</strong></span>
+                <small>${t.range}</small>
+              </button>`).join('')}
+          </div>
+          <div class="psv2-var-power-pills">
+            ${activeTier.items.map((it) => `
+              <button type="button" class="psv2-vp psv2-vp--pwr${vState.powerId === it.id ? ' is-active' : ''}${!it.avail && vState.powerId !== it.id ? ' is-alt' : ''}" data-var-power="${it.id}" aria-pressed="${vState.powerId === it.id}">
+                <strong>${it.lm} lm/m</strong><span class="psv2-vp-sep">·</span><span>${it.w} W/m</span>
+              </button>`).join('')}
+          </div>
+        </div>
 
-      mounts.forEach((m) => { m.innerHTML = markup; });
+        <div class="psv2-var-sec">
+          <div class="psv2-var-sec__head">
+            <span class="psv2-var-sec__title">Długość / rolka</span>
+          </div>
+          <div class="psv2-var-roll-pills">
+            ${ROLLS.map((r) => {
+              const pr = Math.round(r.basePrice * pwr.priceFactor);
+              return `
+                <button type="button" class="psv2-vp psv2-vp--roll${vState.rollId === r.id ? ' is-active' : ''}${!r.avail && vState.rollId !== r.id ? ' is-alt' : ''}" data-var-roll="${r.id}" aria-pressed="${vState.rollId === r.id}">
+                  <strong>${r.label}</strong><span class="psv2-vp-price">${pln(pr)}</span>
+                </button>`;
+            }).join('')}
+          </div>
+        </div>`;
+    }
+
+    function renderDialog() {
+      const { roll, priceVal } = getActiveItems();
+      const isFree = priceVal >= 299;
+      varDlg.innerHTML = `
+        <div class="psv2-var-dlg__head">
+          <strong>Wybierz wariant</strong>
+          <button type="button" class="psv2-dd-close" data-var-close aria-label="Zamknij wybór wariantu">×</button>
+        </div>
+        <div class="psv2-var-dlg__body">
+          ${buildPickerSectionsHtml()}
+        </div>
+        <div class="psv2-var-dlg__foot">
+          <div class="psv2-var-dlg__price">
+            <strong>${pln(priceVal)}</strong>
+            <span>${esc(roll.unit)}${isFree ? ' · <em class="is-free">✓ Darmowa dostawa</em>' : ''}</span>
+          </div>
+          <button type="button" class="psv2-var-done-btn is-primary" data-var-close>Zastosuj wariant</button>
+        </div>`;
+    }
+
+    function renderAll() {
+      const { col, pwr, roll, priceVal } = getActiveItems();
+      const isFree = priceVal >= 299;
+      const desktopOpen = vState.open && window.innerWidth >= 1024;
+      const summaryMarkup = `
+        <div class="psv2-var-shell">
+          <button type="button" class="psv2-var-bar${desktopOpen ? ' is-open' : ''}" data-var-toggle aria-expanded="${desktopOpen}">
+            <span class="psv2-var-bar__chips">
+              <span class="psv2-var-chip"><span class="psv2-vp-dot" style="background:${col.dot};"></span><strong>${col.k}K</strong></span>
+              <span class="psv2-var-chip"><strong>${pwr.lm} lm/m</strong><span class="psv2-vp-sep">·</span><span>${pwr.w} W/m</span></span>
+              <span class="psv2-var-chip">${esc(roll.label)}</span>
+            </span>
+            <span class="psv2-var-bar__cta">
+              <span>${desktopOpen ? 'Ukryj warianty' : 'Pokaż warianty'}</span>${ICONS.chev}
+            </span>
+          </button>
+
+          <section class="psv2-var-card psv2-var-panel" aria-label="Wybór wariantu taśmy LED"${desktopOpen ? '' : ' hidden'}>
+            ${buildPickerSectionsHtml()}
+            <div class="psv2-var-panel__foot">
+              <div class="psv2-var-panel__price">
+                <strong>${pln(priceVal)}</strong>
+                <span>${esc(roll.unit)}</span>
+                ${isFree ? '<span class="psv2-var-free-badge">✓ Darmowa dostawa</span>' : ''}
+              </div>
+              <button type="button" class="psv2-var-done-btn" data-var-close>Gotowe</button>
+            </div>
+          </section>
+        </div>`;
+
+      mounts.forEach((m) => { m.innerHTML = summaryMarkup; });
+      if (varDlg.open) renderDialog();
       syncPageProduct();
     }
 
-    mounts.forEach((m) => {
-      m.addEventListener('click', (e) => {
-        const kBtn = e.target.closest('[data-var-kelvin]');
-        if (kBtn) {
-          vState.kelvin = Number(kBtn.dataset.varKelvin);
+    function handleVariantInteraction(e) {
+      if (e.target.closest('[data-var-toggle]')) {
+        e.stopPropagation();
+        if (window.innerWidth < 1024) {
+          vState.open = false;
+          renderDialog();
+          if (!varDlg.open) varDlg.showModal();
           renderAll();
-          return;
-        }
-        const tBtn = e.target.closest('[data-var-tier]');
-        if (tBtn) {
-          vState.tier = tBtn.dataset.varTier;
-          const tierObj = BRIGHTNESS_TIERS.find((x) => x.id === vState.tier);
-          if (tierObj) {
-            const preferred = tierObj.items.find((x) => x.avail) || tierObj.items[0];
-            vState.powerId = preferred.id;
-          }
-          renderAll();
-          return;
-        }
-        const pBtn = e.target.closest('[data-var-power]');
-        if (pBtn) {
-          vState.powerId = pBtn.dataset.varPower;
-          renderAll();
-          return;
-        }
-        const rBtn = e.target.closest('[data-var-roll]');
-        if (rBtn) {
-          vState.rollId = rBtn.dataset.varRoll;
+        } else {
+          // Close any open floating PDP service panel so panels never collide
+          $$('.psv2-float-panel:not([hidden])').forEach((p) => { p.hidden = true; });
+          $$('.psv2-pdp-tab[aria-expanded="true"]').forEach((t) => t.setAttribute('aria-expanded', 'false'));
+          vState.open = !vState.open;
           renderAll();
         }
-      });
+        return;
+      }
+      if (e.target.closest('[data-var-close]')) {
+        e.stopPropagation();
+        vState.open = false;
+        if (varDlg.open) varDlg.close();
+        renderAll();
+        return;
+      }
+      const kBtn = e.target.closest('[data-var-kelvin]');
+      if (kBtn) {
+        e.stopPropagation();
+        vState.kelvin = Number(kBtn.dataset.varKelvin);
+        renderAll();
+        return;
+      }
+      const tBtn = e.target.closest('[data-var-tier]');
+      if (tBtn) {
+        e.stopPropagation();
+        vState.tier = tBtn.dataset.varTier;
+        const tierObj = BRIGHTNESS_TIERS.find((x) => x.id === vState.tier);
+        if (tierObj) {
+          const preferred = tierObj.items.find((x) => x.avail) || tierObj.items[0];
+          vState.powerId = preferred.id;
+        }
+        renderAll();
+        return;
+      }
+      const pBtn = e.target.closest('[data-var-power]');
+      if (pBtn) {
+        e.stopPropagation();
+        vState.powerId = pBtn.dataset.varPower;
+        renderAll();
+        return;
+      }
+      const rBtn = e.target.closest('[data-var-roll]');
+      if (rBtn) {
+        e.stopPropagation();
+        vState.rollId = rBtn.dataset.varRoll;
+        renderAll();
+      }
+    }
+
+    mounts.forEach((m) => m.addEventListener('click', handleVariantInteraction));
+    varDlg.addEventListener('click', (e) => {
+      if (e.target === varDlg) {
+        varDlg.close();
+        return;
+      }
+      handleVariantInteraction(e);
+    });
+    document.addEventListener('click', (e) => {
+      if (vState.open && !e.target.closest('.psv2-var-module')) {
+        vState.open = false;
+        renderAll();
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && vState.open) {
+        vState.open = false;
+        renderAll();
+      }
     });
 
     renderAll();
