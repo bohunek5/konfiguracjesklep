@@ -6488,6 +6488,16 @@ body[data-theme="dark"] .psv2-pdp-tab[aria-expanded="true"] .psv2-pdp-tab__ico s
   animation: none !important;
   box-shadow: 0 18px 44px rgba(15, 23, 42, 0.14) !important;
 }
+/* Ensure floating PDP panel never gets obscured by bottom-left preview dock on desktop */
+@media (min-width: 1024px) {
+  .psv2-pdp-box:has(.psv2-float-panel:not([hidden])) {
+    position: relative !important;
+    z-index: 2147482050 !important;
+  }
+  body:has(.psv2-float-panel:not([hidden])) .psv2-preview-dock {
+    z-index: 40 !important;
+  }
+}
 body[data-theme="dark"] .psv2-pdp-box .psv2-float-panel {
   border-color: #334155 !important;
 }

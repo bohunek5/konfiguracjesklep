@@ -1136,28 +1136,96 @@
   }
 
   function renderLakierServiceDiagram(_tier, lengthM) {
-    const W = 440, H = 104;
-    const sx = 68, sw = 304, sy = 34, sh = 42;
+    const W = 460, H = 122;
+    const x0 = 42, x1 = 418, sw = x1 - x0;
+    const coatX = 120; // cutaway transition: left = bare PCB (IP20), right = conformal lacquer coating (IP54)
+    const ledXs = [86, 160, 232, 304, 376];
+    const resXs = [196, 340];
+
     let body = `<defs>
-      <linearGradient id="psLakSheen" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.16"/>
-        <stop offset="45%" stop-color="#ffffff" stop-opacity="0.34"/>
-        <stop offset="100%" stop-color="#0284c7" stop-opacity="0.14"/>
+      <linearGradient id="psCoatFill" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.34"/>
+        <stop offset="48%" stop-color="#bae6fd" stop-opacity="0.16"/>
+        <stop offset="100%" stop-color="#0284c7" stop-opacity="0.24"/>
+      </linearGradient>
+      <linearGradient id="psDropFill" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#e0f2fe"/>
+        <stop offset="100%" stop-color="#7dd3fc"/>
       </linearGradient>
     </defs>`;
-    body += `<rect x="${sx}" y="${sy}" width="${sw}" height="${sh}" rx="2" fill="#e9e9e5" stroke="#a6a7a1" stroke-width="1"/>`;
-    for (let i = 0; i < 6; i++) {
-      const lx = sx + 30 + i * 48;
-      body += `<rect x="${lx - 7}" y="${sy + 12}" width="14" height="18" rx="1.6" fill="#f5f3eb" stroke="#a7adae" stroke-width="0.8"/>`;
-      body += `<rect x="${lx - 4.8}" y="${sy + 14.5}" width="9.6" height="13" rx="1" fill="#f3a755"/>`;
-    }
-    body += `<rect x="${sx - 1}" y="${sy - 1}" width="${sw + 2}" height="${sh + 2}" rx="2.5" fill="url(#psLakSheen)" stroke="#0ea5e9" stroke-width="1.3"/>`;
-    body += `<path d="M ${sx + 48} ${sy} L ${sx + 74} ${sy} L ${sx + 54} ${sy + sh} L ${sx + 28} ${sy + sh} Z" fill="#ffffff" fill-opacity="0.32"/>`;
-    body += `<path d="M ${sx + 195} ${sy} L ${sx + 216} ${sy} L ${sx + 196} ${sy + sh} L ${sx + 175} ${sy + sh} Z" fill="#ffffff" fill-opacity="0.26"/>`;
-    // Single crisp water droplet above strip -> IP54 splash protection
-    body += `<path d="M 220 11 C 225.2 18.5, 225.2 25, 220 25 C 214.8 25, 214.8 18.5, 220 11 Z" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.15"/>`;
-    body += `<text x="220" y="94" text-anchor="middle" fill="#475569" font-family="Montserrat, -apple-system, sans-serif" font-size="10" font-weight="700">Lakierowanie IP54 · ${esc(String(lengthM).replace('.', ','))} m · bez poszerzania taśmy</text>`;
-    return `<svg class="psv2-strip-svg is-stage" viewBox="0 0 ${W} ${H}" role="img" aria-label="Lakierowanie ochronne taśmy LED IP54" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
+
+    // 1. 3M adhesive base + flexible PCB substrate (authentic PRESCOT side-elevation proportions)
+    body += `<rect x="${x0}" y="86" width="${sw}" height="3.8" rx="1" fill="#cbd5e1" stroke="#94a3b8" stroke-width="0.7"/>`;
+    body += `<rect x="${x0}" y="78" width="${sw}" height="8" rx="1.1" fill="#e9e9e5" stroke="#8b9196" stroke-width="1"/>`;
+    // Copper solder pads on left/right ends + thin conductor trace along top of PCB
+    body += `<rect x="${x0 + 4}" y="76.5" width="18" height="2" rx="0.6" fill="#bc8264" stroke="#8b654e" stroke-width="0.55"/>`;
+    body += `<rect x="${x1 - 22}" y="76.5" width="18" height="2" rx="0.6" fill="#bc8264" stroke="#8b654e" stroke-width="0.55"/>`;
+    body += `<line x1="${x0 + 24}" y1="78" x2="${x1 - 24}" y2="78" stroke="#c69377" stroke-width="1.1"/>`;
+
+    // 2. SMD 2835 LEDs (side profile: white ceramic body + amber phosphor emitter + tin solder fillets)
+    ledXs.forEach((cx) => {
+      body += `<path d="M ${cx - 14.5} 78 L ${cx - 11.5} 74.2 L ${cx - 11.5} 78 Z" fill="#94a3b8"/>`;
+      body += `<path d="M ${cx + 14.5} 78 L ${cx + 11.5} 74.2 L ${cx + 11.5} 78 Z" fill="#94a3b8"/>`;
+      body += `<rect x="${cx - 11.5}" y="69" width="23" height="9" rx="1.4" fill="#f5f3eb" stroke="#94a3b8" stroke-width="0.85"/>`;
+      body += `<rect x="${cx - 8}" y="67.2" width="16" height="3.2" rx="0.9" fill="#f3a755" stroke="#d97706" stroke-width="0.5"/>`;
+    });
+
+    // 3. SMD resistors between coated LEDs (side profile)
+    resXs.forEach((cx) => {
+      body += `<rect x="${cx - 5.5}" y="73.2" width="11" height="4.8" rx="0.9" fill="#334155" stroke="#1e293b" stroke-width="0.6"/>`;
+      body += `<rect x="${cx - 5.5}" y="73.2" width="2.4" height="4.8" rx="0.5" fill="#94a3b8"/>`;
+      body += `<rect x="${cx + 3.1}" y="73.2" width="2.4" height="4.8" rx="0.5" fill="#94a3b8"/>`;
+    });
+
+    // 4. CONFORMAL LACQUER COATING LAYER ("Powłoka lakiernicza IP54") hugging exact PCB + LED + resistor contour!
+    const coatTop = [
+      `M ${coatX} 78`,
+      `C ${coatX + 2} 74.2, ${coatX + 4.5} 73.2, ${coatX + 9} 73.2`,
+      // Up & over LED 160
+      `L 142.5 73.2 C 145.5 73.2, 146.5 63.6, 150.5 63.6 L 169.5 63.6 C 173.5 63.6, 174.5 73.2, 177.5 73.2`,
+      // Up & over Resistor 196
+      `L 187.5 73.2 C 189.5 73.2, 190 69.2, 192.5 69.2 L 199.5 69.2 C 202 69.2, 202.5 73.2, 204.5 73.2`,
+      // Up & over LED 232
+      `L 214.5 73.2 C 217.5 73.2, 218.5 63.6, 222.5 63.6 L 241.5 63.6 C 245.5 63.6, 246.5 73.2, 249.5 73.2`,
+      // Up & over LED 304
+      `L 286.5 73.2 C 289.5 73.2, 290.5 63.6, 294.5 63.6 L 313.5 63.6 C 317.5 63.6, 318.5 73.2, 321.5 73.2`,
+      // Up & over Resistor 340
+      `L 331.5 73.2 C 333.5 73.2, 334 69.2, 336.5 69.2 L 343.5 69.2 C 346 69.2, 346.5 73.2, 348.5 73.2`,
+      // Up & over LED 376
+      `L 358.5 73.2 C 361.5 73.2, 362.5 63.6, 366.5 63.6 L 385.5 63.6 C 389.5 63.6, 390.5 73.2, 393.5 73.2`,
+      // Seal cleanly to right edge of PCB (zero widening!)
+      `L ${x1 - 2} 73.2 C ${x1 + 0.5} 73.2, ${x1 + 1.5} 74.5, ${x1 + 1.5} 78`
+    ].join(' ');
+    body += `<path d="${coatTop} L ${x1 + 1.5} 78.6 L ${coatX} 78.6 Z" fill="url(#psCoatFill)"/>`;
+    body += `<path d="${coatTop}" fill="none" stroke="#0284c7" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+
+    // Glossy specular highlights along coated LED crests (cured conformal lacquer sheen)
+    [160, 232, 304, 376].forEach((cx) => {
+      body += `<line x1="${cx - 8.5}" y1="65.4" x2="${cx + 8.5}" y2="65.4" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.9" stroke-linecap="round"/>`;
+    });
+
+    // Subtle vertical cutaway separator between bare IP20 and coated IP54
+    body += `<line x1="${coatX}" y1="45" x2="${coatX}" y2="93" stroke="#94a3b8" stroke-width="0.85" stroke-dasharray="2.5 2.5"/>`;
+
+    // 5. Left callout: bare PCB (IP20) for immediate visual comparison
+    body += `<text x="80" y="42" text-anchor="middle" fill="#64748b" font-family="Montserrat, -apple-system, sans-serif" font-size="8.6" font-weight="700">Gołe PCB</text>`;
+    body += `<line x1="86" y1="46" x2="86" y2="63" stroke="#94a3b8" stroke-width="0.85"/>`;
+    body += `<circle cx="86" cy="64" r="1.9" fill="#94a3b8"/>`;
+
+    // 6. Single crisp water droplet above coated middle LED -> IP54 splash protection
+    body += `<path d="M 232 16 C 237.8 24.4, 237.8 31.6, 232 31.6 C 226.2 31.6, 226.2 24.4, 232 16 Z" fill="url(#psDropFill)" stroke="#0284c7" stroke-width="1.25"/>`;
+    body += `<path d="M 230.2 23.6 C 229.4 25.8, 229.5 27.8, 230.8 28.8" fill="none" stroke="#ffffff" stroke-width="1" stroke-linecap="round"/>`;
+    // Subtle hydrophobic beading arc above coating surface
+    body += `<path d="M 222 57.5 Q 232 52.5 242 57.5" fill="none" stroke="#38bdf8" stroke-width="1" stroke-dasharray="2 2" stroke-linecap="round"/>`;
+
+    // 7. Precision CAD leader pointing directly to the conformal coating film (clear of top-right ?/x tools)
+    body += `<circle cx="312" cy="63.6" r="2.3" fill="#0284c7"/>`;
+    body += `<polyline points="312,63.6 326,44 398,44" fill="none" stroke="#0284c7" stroke-width="1"/>`;
+    body += `<text x="328" y="39.5" text-anchor="start" fill="#0369a1" font-family="Montserrat, -apple-system, sans-serif" font-size="9" font-weight="800">Powłoka IP54</text>`;
+
+    // 8. Clean architectural caption
+    body += `<text x="230" y="111" text-anchor="middle" fill="#475569" font-family="Montserrat, -apple-system, sans-serif" font-size="9.6" font-weight="700">Lakierowanie IP54 · ${esc(String(lengthM).replace('.', ','))} m · cienka powłoka bez poszerzania taśmy</text>`;
+    return `<svg class="psv2-strip-svg is-stage" viewBox="0 0 ${W} ${H}" role="img" aria-label="Przekrój boczny lakierowania ochronnego taśmy LED IP54 — cienka powłoka lakiernicza na PCB i diodach" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
   }
 
   function renderKoszulkaServiceDiagram(koszMode, widthMm, lengthM) {
@@ -1321,7 +1389,7 @@
     const pairType = state.pairType || 'mono';
     const digitalRemote = state.digitalRemote === 'b6' ? 'b6' : 'c6';
 
-    const W = 460, H = 108;
+    const W = 460, H = 122;
     let body = `
       <defs>
         <linearGradient id="psDcSteel" x1="0" y1="0" x2="0" y2="1">
@@ -1341,6 +1409,17 @@
           <stop offset="85%" stop-color="#94a3b8"/>
           <stop offset="100%" stop-color="#64748b"/>
         </radialGradient>
+        <linearGradient id="psCctSlide" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#38bdf8"/>
+          <stop offset="50%" stop-color="#f8fafc"/>
+          <stop offset="100%" stop-color="#f59e0b"/>
+        </linearGradient>
+        <linearGradient id="psRgbSlide" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#ef4444"/>
+          <stop offset="35%" stop-color="#eab308"/>
+          <stop offset="68%" stop-color="#22c55e"/>
+          <stop offset="100%" stop-color="#3b82f6"/>
+        </linearGradient>
       </defs>`;
 
     // Precision CAD male DC barrel plug pointing LEFT (barrel tip at xTip, cable exits RIGHT at xTip + 75*scale)
@@ -1498,126 +1577,188 @@
 
     if (dcOn && !pairOn) {
       // STATE A: Wtyk lub gniazdo DC + real piece of cable (8 / 15 / 30 / 50 cm) -> LED strip
-      const cy = 58;
-      const wireSpanMap = { 8: 66, 15: 94, 30: 122, 50: 146 };
+      const cy = 62;
+      const wireSpanMap = { 8: 66, 15: 94, 30: 120, 50: 142 };
       const cableW = wireSpanMap[dcWireCm] || 94;
       const plugW = dcKind === 'gniazdo' ? 78 : 90;
-      const plugX = dcWireCm >= 50 ? 12 : dcWireCm >= 30 ? 18 : 26;
+      const plugX = dcWireCm >= 50 ? 14 : dcWireCm >= 30 ? 20 : 28;
       const wireStart = plugX + plugW - 2;
       const stripX = wireStart + cableW;
-      const stripW = Math.max(170, 448 - stripX);
-      const leds = stripW >= 230 ? 5 : stripW >= 195 ? 4 : 3;
+      const stripW = Math.max(166, 444 - stripX);
+      const leds = stripW >= 225 ? 5 : stripW >= 190 ? 4 : 3;
 
       const stripRes = drawChannelStrip(stripX, cy, stripW, 'mono', leds);
       const [pTop, pBot] = stripRes.padYs;
-      body += `<path d="M ${wireStart} ${cy - 3.5} C ${wireStart + cableW * 0.45} ${cy - 3.5}, ${stripX - cableW * 0.35} ${pTop.toFixed(1)}, ${stripX + 2} ${pTop.toFixed(1)}" fill="none" stroke="#991b1b" stroke-width="4.4"/>`;
-      body += `<path d="M ${wireStart} ${cy - 3.5} C ${wireStart + cableW * 0.45} ${cy - 3.5}, ${stripX - cableW * 0.35} ${pTop.toFixed(1)}, ${stripX + 2} ${pTop.toFixed(1)}" fill="none" stroke="#dc2626" stroke-width="2.9"/>`;
-      body += `<path d="M ${wireStart} ${cy + 3.5} C ${wireStart + cableW * 0.45} ${cy + 3.5}, ${stripX - cableW * 0.35} ${pBot.toFixed(1)}, ${stripX + 2} ${pBot.toFixed(1)}" fill="none" stroke="#0f172a" stroke-width="4.4"/>`;
-      body += `<path d="M ${wireStart} ${cy + 3.5} C ${wireStart + cableW * 0.45} ${cy + 3.5}, ${stripX - cableW * 0.35} ${pBot.toFixed(1)}, ${stripX + 2} ${pBot.toFixed(1)}" fill="none" stroke="#1e293b" stroke-width="2.9"/>`;
+      body += `<path d="M ${wireStart} ${cy - 3.5} C ${wireStart + cableW * 0.45} ${cy - 3.5}, ${stripX - cableW * 0.35} ${pTop.toFixed(1)}, ${stripX + 2} ${pTop.toFixed(1)}" fill="none" stroke="#991b1b" stroke-width="4.2"/>`;
+      body += `<path d="M ${wireStart} ${cy - 3.5} C ${wireStart + cableW * 0.45} ${cy - 3.5}, ${stripX - cableW * 0.35} ${pTop.toFixed(1)}, ${stripX + 2} ${pTop.toFixed(1)}" fill="none" stroke="#dc2626" stroke-width="2.7"/>`;
+      body += `<path d="M ${wireStart} ${cy + 3.5} C ${wireStart + cableW * 0.45} ${cy + 3.5}, ${stripX - cableW * 0.35} ${pBot.toFixed(1)}, ${stripX + 2} ${pBot.toFixed(1)}" fill="none" stroke="#0f172a" stroke-width="4.2"/>`;
+      body += `<path d="M ${wireStart} ${cy + 3.5} C ${wireStart + cableW * 0.45} ${cy + 3.5}, ${stripX - cableW * 0.35} ${pBot.toFixed(1)}, ${stripX + 2} ${pBot.toFixed(1)}" fill="none" stroke="#1e293b" stroke-width="2.7"/>`;
       body += dcKind === 'gniazdo' ? drawDcSocketLeft(plugX, cy, 1.18) : drawDcPlugLeft(plugX, cy, 1.2);
       body += stripRes.svg;
 
-      // Clean subtle length dimension above the cable (ZERO screaming orange text!)
-      body += drawCableDim(wireStart + 2, stripX - 4, 24, `${dcWireCm} cm`);
-      body += `<text x="${plugX + plugW / 2}" y="100" text-anchor="middle" fill="#475569" font-family="Montserrat, -apple-system, sans-serif" font-size="9.6" font-weight="700">${dcKind === 'gniazdo' ? 'Gniazdo DC' : 'Wtyk DC'}</text>`;
-      body += `<text x="${stripX + stripW / 2}" y="100" text-anchor="middle" fill="#475569" font-family="Montserrat, -apple-system, sans-serif" font-size="9.6" font-weight="700">Taśma LED</text>`;
+      body += drawCableDim(wireStart + 2, stripX - 4, 28, `${dcWireCm} cm`);
+      body += `<text x="${plugX + plugW / 2}" y="110" text-anchor="middle" fill="#475569" font-family="Montserrat, -apple-system, sans-serif" font-size="9.5" font-weight="700">${dcKind === 'gniazdo' ? 'Gniazdo DC' : 'Wtyk DC'}</text>`;
+      body += `<text x="${stripX + stripW / 2}" y="110" text-anchor="middle" fill="#475569" font-family="Montserrat, -apple-system, sans-serif" font-size="9.5" font-weight="700">Taśma LED</text>`;
     } else if (pairOn) {
-      // STATE B: Cropped PR-MAD output end -> real cable (+ optional DC plug straight into controller INPUT jack!) -> Real channel Controller -> Real multi-wire harness -> Real channel Strip | Real Remote
-      const cy = 48;
-      const psuX = 0, psuW = 78, psuH = 48;
-      const recX = dcOn ? 186 : 162, recW = 104, recH = 54;
-      const stripX = dcOn ? 314 : 298, stripW = dcOn ? 88 : 98;
+      // STATE B: 100% pure PRESCOT CAD vector schematic — razor-straight parallel wires, exact terminal alignment, zero raster cutouts!
+      const cy = 62;
+      const psuX = 12, psuW = 70, psuH = 46;
+      const recX = 152, recW = 98, recH = 54;
+      const stripX = 288, stripW = 96;
+      const inY1 = cy - 9, inY2 = cy + 9; // Exact horizontal axis for +24V and -GND power wires!
 
-      const recImgMap = {
-        mono: '/konfiguracjesklep/assets/cutouts/rec-mono-top.webp',
-        cct: '/konfiguracjesklep/assets/cutouts/rec-cct-top.webp',
-        rgb: '/konfiguracjesklep/assets/cutouts/rec-rgb-top.webp',
-        rgbw: '/konfiguracjesklep/assets/cutouts/rec-rgbw-top.webp',
-        digital: '/konfiguracjesklep/assets/cutouts/rec-digital-top.webp'
-      };
-      const remImgMap = {
-        mono: '/konfiguracjesklep/assets/cutouts/rem-mono-top.webp',
-        cct: '/konfiguracjesklep/assets/cutouts/rem-cct-top.webp',
-        rgb: '/konfiguracjesklep/assets/cutouts/rem-rgb-top.webp',
-        rgbw: '/konfiguracjesklep/assets/cutouts/rem-rgbw-top.webp',
-        digital: digitalRemote === 'b6' ? '/konfiguracjesklep/assets/cutouts/rem-digital-b6.webp' : '/konfiguracjesklep/assets/cutouts/rem-digital-c6.webp'
-      };
-
-      // Wire harness between Zasilacz output (x=72) and Sterownik INPUT
-      const w1Start = psuX + psuW - 6;
-      if (dcOn) {
-        // Real cable from Zasilacz V+/V- -> back of DC plug -> barrel tip plugs cleanly INTO controller's lower-left INPUT DC socket!
-        const dcY = cy + 12; // aligns directly with INPUT barrel socket on lower-left of PR-*-12A & SPIR3
-        const plugScale = 0.54;
-        const plugLen = 75 * plugScale; // ~40.5px
-        const plugTailX = recX - plugLen + 1; // barrel tip meets recX + 1 inside INPUT jack
-        body += `<path d="M ${w1Start} ${cy - 8} C ${w1Start + 24} ${cy - 8}, ${plugTailX - 24} ${dcY - 2.5}, ${plugTailX + 2} ${dcY - 2.5}" fill="none" stroke="#991b1b" stroke-width="3.2"/>`;
-        body += `<path d="M ${w1Start} ${cy - 8} C ${w1Start + 24} ${cy - 8}, ${plugTailX - 24} ${dcY - 2.5}, ${plugTailX + 2} ${dcY - 2.5}" fill="none" stroke="#dc2626" stroke-width="2.1"/>`;
-        body += `<path d="M ${w1Start} ${cy + 2} C ${w1Start + 24} ${cy + 2}, ${plugTailX - 24} ${dcY + 2.5}, ${plugTailX + 2} ${dcY + 2.5}" fill="none" stroke="#0f172a" stroke-width="3.2"/>`;
-        body += `<path d="M ${w1Start} ${cy + 2} C ${w1Start + 24} ${cy + 2}, ${plugTailX - 24} ${dcY + 2.5}, ${plugTailX + 2} ${dcY + 2.5}" fill="none" stroke="#1e293b" stroke-width="2.1"/>`;
-        body += drawDcPlugRight(plugTailX, dcY, plugScale);
-        body += drawCableDim(w1Start + 4, plugTailX - 2, 22, `${dcWireCm} cm`);
-      } else {
-        // Direct cable from Zasilacz V+/V- to Sterownik upper-left V+/V- screw terminals
-        const w1End = recX + 12;
-        body += `<path d="M ${w1Start} ${cy - 9} C ${w1Start + 26} ${cy - 9}, ${w1End - 26} ${cy - 13}, ${w1End} ${cy - 13}" fill="none" stroke="#991b1b" stroke-width="3.2"/>`;
-        body += `<path d="M ${w1Start} ${cy - 9} C ${w1Start + 26} ${cy - 9}, ${w1End - 26} ${cy - 13}, ${w1End} ${cy - 13}" fill="none" stroke="#dc2626" stroke-width="2.1"/>`;
-        body += `<path d="M ${w1Start} ${cy + 1} C ${w1Start + 26} ${cy + 1}, ${w1End - 26} ${cy - 5}, ${w1End} ${cy - 5}" fill="none" stroke="#0f172a" stroke-width="3.2"/>`;
-        body += `<path d="M ${w1Start} ${cy + 1} C ${w1Start + 26} ${cy + 1}, ${w1End - 26} ${cy - 5}, ${w1End} ${cy - 5}" fill="none" stroke="#1e293b" stroke-width="2.1"/>`;
-        body += drawCableDim(w1Start + 6, recX - 4, 22, `${dcWireCm} cm`);
+      // Helper: precision metallic screw terminal head
+      function drawScrew(cx, sy, r = 3.1) {
+        return `
+          <circle cx="${cx.toFixed(1)}" cy="${sy.toFixed(1)}" r="${r}" fill="#e2e8f0" stroke="#64748b" stroke-width="0.8"/>
+          <line x1="${(cx - r * 0.58).toFixed(1)}" y1="${(sy - r * 0.58).toFixed(1)}" x2="${(cx + r * 0.58).toFixed(1)}" y2="${(sy + r * 0.58).toFixed(1)}" stroke="#475569" stroke-width="0.8" stroke-linecap="round"/>`;
       }
 
-      // Channel-specific output wire colors & LED strip
+      // Compute LED strip first so controller output terminals match strip copper pads 1:1 (100% horizontal parallel wires!)
       const stripRes = drawChannelStrip(stripX, cy, stripW, pairType, 2);
+
+      // 1. STRAIGHT HORIZONTAL POWER WIRES: Zasilacz -> Sterownik (y1 === y2, zero diagonal bend!)
+      body += `<line x1="${psuX + psuW - 6}" y1="${inY1}" x2="${recX + 8}" y2="${inY1}" stroke="#991b1b" stroke-width="3.4"/>`;
+      body += `<line x1="${psuX + psuW - 6}" y1="${inY1}" x2="${recX + 8}" y2="${inY1}" stroke="#dc2626" stroke-width="2.1"/>`;
+      body += `<line x1="${psuX + psuW - 6}" y1="${inY2}" x2="${recX + 8}" y2="${inY2}" stroke="#0f172a" stroke-width="3.4"/>`;
+      body += `<line x1="${psuX + psuW - 6}" y1="${inY2}" x2="${recX + 8}" y2="${inY2}" stroke="#1e293b" stroke-width="2.1"/>`;
+      body += drawCableDim(psuX + psuW, recX, 27, `${dcWireCm} cm`);
+
+      // 2. STRAIGHT HORIZONTAL CHANNEL WIRES: Sterownik OUT -> Taśma LED pads (100% parallel!)
       const wirePaletteMap = {
         mono:    [['#dc2626', '#991b1b'], ['#1e293b', '#0f172a']],
-        cct:     [['#eab308', '#a16207'], ['#e2e8f0', '#64748b'], ['#f59e0b', '#b45309']],
+        cct:     [['#1e293b', '#0f172a'], ['#f8fafc', '#64748b'], ['#eab308', '#a16207']],
         rgb:     [['#1e293b', '#0f172a'], ['#dc2626', '#991b1b'], ['#16a34a', '#166534'], ['#2563eb', '#1e40af']],
-        rgbw:    [['#1e293b', '#0f172a'], ['#dc2626', '#991b1b'], ['#16a34a', '#166534'], ['#2563eb', '#1e40af'], ['#ffffff', '#64748b']],
+        rgbw:    [['#1e293b', '#0f172a'], ['#dc2626', '#991b1b'], ['#16a34a', '#166534'], ['#2563eb', '#1e40af'], ['#f8fafc', '#64748b']],
         digital: [['#dc2626', '#991b1b'], ['#16a34a', '#166534'], ['#1e293b', '#0f172a']]
       };
+      const outLabelsMap = {
+        mono:    ['+', '−'],
+        cct:     ['+', 'C', 'W'],
+        rgb:     ['+', 'R', 'G', 'B'],
+        rgbw:    ['+', 'R', 'G', 'B', 'W'],
+        digital: ['+', 'D', '−']
+      };
       const wires = wirePaletteMap[pairType] || wirePaletteMap.mono;
-      const w2Start = recX + recW - 10;
+      const outLabels = outLabelsMap[pairType] || outLabelsMap.mono;
+      const w2Start = recX + recW - 6;
       stripRes.padYs.forEach((py, idx) => {
         const [col, str] = wires[idx % wires.length];
-        // Align source terminal Y neatly with controller right screw bank (for SPIR3: V+, DO1, GND)
-        const spirYs = [cy - 19, cy - 11, cy + 4];
-        const recOutY = pairType === 'digital'
-          ? (spirYs[idx] ?? py)
-          : py;
-        const d = `M ${w2Start} ${recOutY.toFixed(1)} C ${w2Start + 10} ${recOutY.toFixed(1)}, ${stripX - 10} ${py.toFixed(1)}, ${stripX + 2} ${py.toFixed(1)}`;
-        body += `<path d="${d}" fill="none" stroke="${str}" stroke-width="3.2"/>`;
-        body += `<path d="${d}" fill="none" stroke="${col}" stroke-width="2.1"/>`;
+        body += `<line x1="${w2Start}" y1="${py.toFixed(1)}" x2="${stripX + 3}" y2="${py.toFixed(1)}" stroke="${str}" stroke-width="3.2"/>`;
+        body += `<line x1="${w2Start}" y1="${py.toFixed(1)}" x2="${stripX + 3}" y2="${py.toFixed(1)}" stroke="${col}" stroke-width="2"/>`;
       });
 
-      // Cropped PR-MAD output end on far left ("kawałek zasilacza, tyle co od niego idzie")
-      body += `<image href="/konfiguracjesklep/assets/cutouts/prmad-end-top.webp" x="${psuX}" y="${cy - psuH / 2}" width="${psuW}" height="${psuH}" preserveAspectRatio="xMidYMid meet"/>`;
-      // Real flat top-down channel-specific Controller
-      body += `<image href="${recImgMap[pairType] || recImgMap.mono}" x="${recX}" y="${cy - recH / 2}" width="${recW}" height="${recH}" preserveAspectRatio="xMidYMid meet"/>`;
-      // Real channel-specific LED Strip
+      // 3. BLOCK 1: ZASILACZ LED (CAD top view, PRESCOT slim aluminum profile)
+      const psuY = cy - psuH / 2;
+      body += `<rect x="${psuX}" y="${psuY}" width="${psuW}" height="${psuH}" rx="3" fill="#f1f5f9" stroke="#64748b" stroke-width="1.15"/>`;
+      // Left ventilation ribs
+      for (let i = 0; i < 5; i++) {
+        const vy = psuY + 9 + i * 7;
+        body += `<line x1="${psuX + 5}" y1="${vy}" x2="${psuX + 14}" y2="${vy}" stroke="#94a3b8" stroke-width="1.2" stroke-linecap="round"/>`;
+      }
+      // Subtle nameplate text
+      body += `<text x="${psuX + 36}" y="${cy - 1}" text-anchor="middle" fill="#0f172a" font-family="Montserrat, -apple-system, sans-serif" font-size="9" font-weight="800">24V</text>`;
+      body += `<text x="${psuX + 36}" y="${cy + 9}" text-anchor="middle" fill="#64748b" font-family="Montserrat, -apple-system, sans-serif" font-size="7" font-weight="700">DC</text>`;
+      // Output screw terminal block (aligned cleanly with horizontal wires)
+      body += `<rect x="${psuX + psuW - 15}" y="${psuY + 4}" width="15" height="${psuH - 8}" rx="1.5" fill="#e2e8f0" stroke="#64748b" stroke-width="0.85"/>`;
+      body += drawScrew(psuX + psuW - 7.5, inY1, 3);
+      body += drawScrew(psuX + psuW - 7.5, inY2, 3);
+      body += `<text x="${psuX + psuW - 18}" y="${inY1 + 2.5}" text-anchor="end" fill="#dc2626" font-family="Montserrat, -apple-system, sans-serif" font-size="7.5" font-weight="800">+</text>`;
+      body += `<text x="${psuX + psuW - 18}" y="${inY2 + 2.5}" text-anchor="end" fill="#334155" font-family="Montserrat, -apple-system, sans-serif" font-size="7.5" font-weight="800">−</text>`;
+
+      // 4. BLOCK 2: STEROWNIK PRESCOT TOUCH / SPI (clean white modular CAD receiver)
+      const recY = cy - recH / 2;
+      body += `<rect x="${recX}" y="${recY}" width="${recW}" height="${recH}" rx="3.5" fill="#ffffff" stroke="#64748b" stroke-width="1.15"/>`;
+      // Left INPUT terminal block
+      body += `<rect x="${recX}" y="${recY + 6}" width="15" height="${recH - 12}" rx="1.5" fill="#f1f5f9" stroke="#94a3b8" stroke-width="0.8"/>`;
+      body += drawScrew(recX + 7.5, inY1, 3);
+      body += drawScrew(recX + 7.5, inY2, 3);
+      body += `<text x="${recX + 18}" y="${inY1 + 2.4}" text-anchor="start" fill="#dc2626" font-family="Montserrat, -apple-system, sans-serif" font-size="6.6" font-weight="800">+</text>`;
+      body += `<text x="${recX + 18}" y="${inY2 + 2.4}" text-anchor="start" fill="#334155" font-family="Montserrat, -apple-system, sans-serif" font-size="6.6" font-weight="800">−</text>`;
+      // Right OUTPUT terminal block (N screws collinear with strip pads!)
+      body += `<rect x="${recX + recW - 15}" y="${recY + 3}" width="15" height="${recH - 6}" rx="1.5" fill="#f1f5f9" stroke="#94a3b8" stroke-width="0.8"/>`;
+      const screwR = stripRes.padYs.length >= 5 ? 2.15 : stripRes.padYs.length === 4 ? 2.45 : 2.85;
+      stripRes.padYs.forEach((py, idx) => {
+        body += drawScrew(recX + recW - 7.5, py, screwR);
+        body += `<text x="${recX + recW - 17.5}" y="${(py + 2.1).toFixed(1)}" text-anchor="end" fill="#64748b" font-family="Montserrat, -apple-system, sans-serif" font-size="6.2" font-weight="800">${outLabels[idx] || ''}</text>`;
+      });
+      // Center technical nameplate + SET/status indicator
+      const recCode = pairType === 'digital' ? 'SPI' : pairType.toUpperCase();
+      body += `<text x="${recX + recW / 2 - 1}" y="${cy - 3}" text-anchor="middle" fill="#0f172a" font-family="Montserrat, -apple-system, sans-serif" font-size="9.2" font-weight="800">${recCode}</text>`;
+      body += `<text x="${recX + recW / 2 - 1}" y="${cy + 7}" text-anchor="middle" fill="#64748b" font-family="Montserrat, -apple-system, sans-serif" font-size="6.6" font-weight="700">2.4 GHz</text>`;
+      body += `<circle cx="${recX + recW / 2 - 9}" cy="${recY + recH - 8}" r="2" fill="#10b981"/>`;
+      body += `<circle cx="${recX + recW / 2 + 5}" cy="${recY + recH - 8}" r="2.6" fill="#f1f5f9" stroke="#64748b" stroke-width="0.8"/>`;
+
+      // 5. BLOCK 3: TAŚMA LED (exact CAD strip matching Lutowanie!)
       body += stripRes.svg;
-      // Subtle vertical divider + Real channel-specific Remote / Wall Panel
-      body += `<line x1="411" y1="8" x2="411" y2="88" stroke="#e2e8f0" stroke-width="1"/>`;
+
+      // 6. SUBTLE 2.4 GHz RF PAIRING INDICATOR + BLOCK 4: VECTOR PILOT / PANEL B6 (100% clear of top-right ?/x!)
+      body += `<line x1="395" y1="36" x2="395" y2="88" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3 2.5"/>`;
+      // Crisp wireless arcs pointing left from pilot toward receiver
+      body += `<g fill="none" stroke="#64748b" stroke-width="1.15" stroke-linecap="round">
+        <path d="M 405 57 A 6 6 0 0 0 405 67"/>
+        <path d="M 401.5 54 A 10 10 0 0 0 401.5 70"/>
+      </g>`;
+
       if (pairType === 'digital' && digitalRemote === 'b6') {
-        body += `<image href="${remImgMap.digital}" x="416" y="23" width="42" height="50" preserveAspectRatio="xMidYMid meet"/>`;
+        // Authentic square glass touch wall panel SPI B6 (y=41..83 — completely below top-right tools!)
+        const px = 410, py = 41, pw = 40, ph = 42;
+        body += `<rect x="${px}" y="${py}" width="${pw}" height="${ph}" rx="4" fill="#1e293b" stroke="#0f172a" stroke-width="1.1"/>`;
+        body += `<rect x="${px + 2.5}" y="${py + 2.5}" width="${pw - 5}" height="${ph - 5}" rx="2.5" fill="none" stroke="#334155" stroke-width="0.7"/>`;
+        body += `<rect x="${px + 7}" y="${py + 8}" width="${pw - 14}" height="5" rx="2.5" fill="url(#psRgbSlide)"/>`;
+        body += `<rect x="${px + 7}" y="${py + 17}" width="${pw - 14}" height="3" rx="1.5" fill="#94a3b8"/>`;
+        // S1 S2 S3 touch buttons
+        [px + 11, px + 20, px + 29].forEach((bx) => {
+          body += `<circle cx="${bx}" cy="${py + 29}" r="2.6" fill="none" stroke="#cbd5e1" stroke-width="0.9"/>`;
+        });
       } else {
-        body += `<image href="${remImgMap[pairType] || remImgMap.mono}" x="420" y="6" width="34" height="84" preserveAspectRatio="xMidYMid meet"/>`;
+        // Authentic slim PRESCOT TOUCH handheld remote (y=34..90 — 100% clear of top-right ?/x tools!)
+        const rx = 416, ry = 34, rw = 26, rh = 56;
+        body += `<rect x="${rx}" y="${ry}" width="${rw}" height="${rh}" rx="6.5" fill="#1e293b" stroke="#0f172a" stroke-width="1.1"/>`;
+        body += `<rect x="${rx + 2}" y="${ry + 2}" width="${rw - 4}" height="${rh - 4}" rx="5" fill="none" stroke="#334155" stroke-width="0.65"/>`;
+        // Tiny status LED at top
+        body += `<circle cx="${rx + rw / 2}" cy="${ry + 7}" r="1.2" fill="#38bdf8"/>`;
+        if (pairType === 'cct') {
+          body += `<rect x="${rx + 10.5}" y="${ry + 12}" width="5" height="24" rx="2.5" fill="url(#psCctSlide)"/>`;
+          body += `<circle cx="${rx + rw / 2}" cy="${ry + 44}" r="3.4" fill="none" stroke="#cbd5e1" stroke-width="1"/>`;
+        } else if (pairType === 'rgb' || pairType === 'rgbw') {
+          body += `<circle cx="${rx + rw / 2}" cy="${ry + 22}" r="7.5" fill="none" stroke="url(#psRgbSlide)" stroke-width="3"/>`;
+          body += `<circle cx="${rx + rw / 2}" cy="${ry + 22}" r="2.6" fill="#334155"/>`;
+          body += `<line x1="${rx + 7}" y1="${ry + 36}" x2="${rx + rw - 7}" y2="${ry + 36}" stroke="#94a3b8" stroke-width="2" stroke-linecap="round"/>`;
+          body += `<circle cx="${rx + rw / 2}" cy="${ry + 45}" r="3.2" fill="none" stroke="#cbd5e1" stroke-width="1"/>`;
+        } else if (pairType === 'digital') {
+          // Pilot SPI C6: color bar + mode rows
+          body += `<rect x="${rx + 5}" y="${ry + 12}" width="${rw - 10}" height="4" rx="2" fill="url(#psRgbSlide)"/>`;
+          body += `<line x1="${rx + 6}" y1="${ry + 21}" x2="${rx + rw - 6}" y2="${ry + 21}" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round"/>`;
+          body += `<line x1="${rx + 6}" y1="${ry + 27}" x2="${rx + rw - 6}" y2="${ry + 27}" stroke="#64748b" stroke-width="1.8" stroke-linecap="round"/>`;
+          for (let r = 0; r < 2; r++) {
+            for (let c = 0; c < 3; c++) {
+              body += `<circle cx="${rx + 7.5 + c * 5.5}" cy="${ry + 36 + r * 7.5}" r="1.7" fill="#cbd5e1"/>`;
+            }
+          }
+        } else {
+          // MONO dimming touch slider + power ring
+          body += `<rect x="${rx + 10.5}" y="${ry + 12}" width="5" height="24" rx="2.5" fill="#e2e8f0" fill-opacity="0.88"/>`;
+          body += `<circle cx="${rx + rw / 2}" cy="${ry + 20}" r="2.3" fill="#0f172a"/>`;
+          body += `<circle cx="${rx + rw / 2}" cy="${ry + 44}" r="3.4" fill="none" stroke="#cbd5e1" stroke-width="1"/>`;
+        }
       }
 
-      // Clean calm architectural labels underneath
+      // 7. UNIFIED BASELINE LABELS (all on exact y = 110)
       const recLbl = pairType === 'digital' ? 'Sterownik SPI' : `Sterownik ${pairType.toUpperCase()}`;
       const stripLbl = pairType === 'digital' ? 'Taśma Digital' : 'Taśma LED';
       const remLbl = pairType === 'digital' ? (digitalRemote === 'b6' ? 'Panel B6' : 'Pilot C6') : 'Pilot';
-      body += `<text x="${psuX + psuW / 2}" y="101" text-anchor="middle" fill="#475569" font-family="Montserrat, -apple-system, sans-serif" font-size="9.4" font-weight="700">Zasilacz</text>`;
-      body += `<text x="${recX + recW / 2}" y="101" text-anchor="middle" fill="#475569" font-family="Montserrat, -apple-system, sans-serif" font-size="9.4" font-weight="700">${recLbl}</text>`;
-      body += `<text x="${stripX + stripW / 2}" y="101" text-anchor="middle" fill="#475569" font-family="Montserrat, -apple-system, sans-serif" font-size="9.4" font-weight="700">${stripLbl}</text>`;
-      body += `<text x="437" y="101" text-anchor="middle" fill="#475569" font-family="Montserrat, -apple-system, sans-serif" font-size="9.4" font-weight="700">${remLbl}</text>`;
+      const remCx = (pairType === 'digital' && digitalRemote === 'b6') ? 430 : 429;
+      body += `<text x="${psuX + psuW / 2}" y="110" text-anchor="middle" fill="#475569" font-family="Montserrat, -apple-system, sans-serif" font-size="9.3" font-weight="700">Zasilacz</text>`;
+      body += `<text x="${recX + recW / 2}" y="110" text-anchor="middle" fill="#475569" font-family="Montserrat, -apple-system, sans-serif" font-size="9.3" font-weight="700">${recLbl}</text>`;
+      body += `<text x="${stripX + stripW / 2}" y="110" text-anchor="middle" fill="#475569" font-family="Montserrat, -apple-system, sans-serif" font-size="9.3" font-weight="700">${stripLbl}</text>`;
+      body += `<text x="${remCx}" y="110" text-anchor="middle" fill="#475569" font-family="Montserrat, -apple-system, sans-serif" font-size="9.3" font-weight="700">${remLbl}</text>`;
     } else {
       // STATE C: Custom project quote only
-      const cy = 58;
+      const cy = 64;
       const stripRes = drawChannelStrip(94, cy, 272, 'mono', 6);
       body += stripRes.svg;
-      body += `<text x="230" y="24" text-anchor="middle" fill="#212a35" font-family="Montserrat, -apple-system, sans-serif" font-size="11.2" font-weight="700">Wycena indywidualna · ${esc(state.customPln)} zł</text>`;
+      body += `<text x="230" y="28" text-anchor="middle" fill="#212a35" font-family="Montserrat, -apple-system, sans-serif" font-size="11.2" font-weight="700">Wycena indywidualna · ${esc(state.customPln)} zł</text>`;
     }
 
     return `
