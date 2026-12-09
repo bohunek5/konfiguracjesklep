@@ -470,9 +470,9 @@ window.PRESCOT_SERVICES_DATA = {
       seoDesc: 'Gotowe oprawy LED na wymiar: odtłuszczenie profilu, wklejenie taśmy, otwór na przewód, klosz, zaślepki i test świecenia.',
       headline: 'Gotowe oprawy LED do zamontowania.',
       intro: 'Odtłuszczamy profil, wklejamy taśmę, wiercimy otwór na przewód, zakładamy klosz, zaślepki i testujemy świecenie.',
-      scopeNote: '25,00 zł / mb (min. 25 zł za oprawę). Czas realizacji: +2–4 dni robocze.',
+      scopeNote: '1 taśma: 25 zł / mb · 2 taśmy: 50 zł / mb (min. 25 zł) · 3 taśmy LED: wycena indywidualna. Czas realizacji: +2–4 dni robocze.',
       benefits: [
-        'Odtłuszczenie profilu i równe wklejenie taśmy',
+        'Odtłuszczenie profilu i równe wklejenie 1 lub 2 taśm LED (3 taśmy — wycena indyw.)',
         'Otwór na przewód z lewej, z prawej lub od spodu',
         'Założony klosz, zaślepki i test świecenia'
       ],

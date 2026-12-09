@@ -80,12 +80,82 @@
   }
 
   /* --------------------------------------------------------------------------
-     STATE: LOCAL CART & ORDER NOTES
+     STATE: LOCAL CART, ORDER NOTES & PERSISTENT SERVICE CONFIGS (V34)
      -------------------------------------------------------------------------- */
   let notes = [];
   try { notes = JSON.parse(localStorage.getItem('psv2-order-notes') || '[]'); if (!Array.isArray(notes)) notes = []; } catch {}
   let cart = [];
   try { cart = JSON.parse(localStorage.getItem('psv2-local-cart') || '[]'); if (!Array.isArray(cart)) cart = []; } catch {}
+  let savedConfigs = {};
+  try {
+    savedConfigs = JSON.parse(localStorage.getItem('psv2-saved-configs-v1') || '{}');
+    if (!savedConfigs || typeof savedConfigs !== 'object' || Array.isArray(savedConfigs)) savedConfigs = {};
+  } catch {}
+
+  const getConfigStorageKey = (mode) => `${productCtx?.sku || 'ogolne'}:${mode}`;
+
+  function getCurrentModelSnap(mode, state) {
+    if (productCtx) {
+      let shortName = productCtx.sku;
+      if (isProfileProduct) {
+        const m = String(productCtx.name || '').match(/Profil LED\s+([A-Z0-9-]+)/i);
+        shortName = m ? `${m[1]} · ${productCtx.sku}` : productCtx.sku;
+      } else if (isVariantStrip && productCtx.variantMeta) {
+        shortName = `${productCtx.sku} · ${productCtx.variantMeta}`;
+      }
+      return { sku: productCtx.sku, short: shortName, full: productCtx.name };
+    }
+    if (mode === 'ciecie' || mode === 'montaz') {
+      const cls = DATA.profileClasses[state?.profileClass || 'std'] || DATA.profileClasses.std;
+      return { sku: '', short: cls.shortName, full: cls.name };
+    }
+    const st = (state?.stripType || 'mono').toUpperCase();
+    return { sku: '', short: `Taśma ${st}`, full: `Taśma LED ${st}` };
+  }
+
+  const updatePdpSavedBadges = () => {
+    $$('.psv2-pdp-tab[data-pdp-mode]').forEach((tab) => {
+      const mode = tab.dataset.pdpMode;
+      const cfg = savedConfigs[getConfigStorageKey(mode)];
+      const cnt = Array.isArray(cfg?.savedItems) ? cfg.savedItems.length : 0;
+      let badge = tab.querySelector('.psv2-pdp-tab__saved');
+      if (cnt > 0) {
+        if (!badge) {
+          badge = document.createElement('span');
+          badge.className = 'psv2-pdp-tab__saved';
+          tab.append(badge);
+        }
+        badge.textContent = `${cnt} zap.`;
+        badge.title = `Zapamiętane pozycje: ${cnt}`;
+      } else if (badge) {
+        badge.remove();
+      }
+    });
+  };
+
+  const saveSavedConfigs = () => {
+    try { localStorage.setItem('psv2-saved-configs-v1', JSON.stringify(savedConfigs)); } catch {}
+    updatePdpSavedBadges();
+  };
+
+  const syncInCartFlagsWithCart = () => {
+    const activeServiceSkus = new Set(
+      cart.filter((x) => x.isService || String(x.sku || '').startsWith('USL-')).map((x) => x.sku)
+    );
+    let changed = false;
+    Object.values(savedConfigs).forEach((cfg) => {
+      if (!cfg || !Array.isArray(cfg.savedItems)) return;
+      cfg.savedItems.forEach((it) => {
+        if (!it.inCart) return;
+        const stillPresent = activeServiceSkus.size > 0 && (!it.cartSkus || it.cartSkus.some((s) => activeServiceSkus.has(s)));
+        if (!stillPresent) {
+          it.inCart = false;
+          changed = true;
+        }
+      });
+    });
+    if (changed) saveSavedConfigs();
+  };
 
   const saveNotes = () => {
     localStorage.setItem('psv2-order-notes', JSON.stringify(notes));
@@ -93,6 +163,7 @@
   };
   const saveCart = () => {
     localStorage.setItem('psv2-local-cart', JSON.stringify(cart));
+    syncInCartFlagsWithCart();
     updateCartIndicators();
     updateDockBadges();
   };
@@ -172,11 +243,16 @@
     const qty = Math.max(1, Math.floor(Number(item.qty) || 1));
     const isService = Boolean(item.isService || String(item.sku || '').startsWith('USL-'));
     const price = Number(item.price) || 0;
-    const ex = cart.find((x) => x.sku === item.sku && x.name === item.name && Number(x.price) === price);
+    const itemMeta = String(item.meta || '');
+    const ex = cart.find((x) =>
+      x.sku === item.sku &&
+      x.name === item.name &&
+      Number(x.price) === price &&
+      String(x.meta || '') === itemMeta
+    );
     if (ex) {
       ex.qty += qty;
       if (item.img && !ex.img) ex.img = item.img;
-      if (item.meta && !ex.meta) ex.meta = item.meta;
     } else {
       cart.push({
         sku: item.sku,
@@ -185,7 +261,7 @@
         unit: item.unit || 'szt.',
         qty,
         img: item.img || '',
-        meta: item.meta || '',
+        meta: itemMeta,
         isTest: !!item.isTest,
         isService
       });
@@ -223,6 +299,72 @@
     }
   }
 
+  function evaluateCartShipping(productRows, serviceRows, sum) {
+    const freeThreshold = 299;
+    const missingFree = Math.max(0, freeThreshold - sum);
+    const shipPct = Math.min(100, Math.round((sum / freeThreshold) * 100));
+    const has3mProfile = productRows.some(({ item }) =>
+      item.sku === 'A18059N_3' || (/profil/i.test(String(item.name || '')) && /\b3\s*m\b/i.test(String(item.name || '')))
+    );
+    const hasCutService = serviceRows.some(({ item }) => String(item.sku || '').startsWith('USL-CIE-'));
+
+    let profile3mCutShort = false;
+    if (has3mProfile && hasCutService) {
+      const cutCfg = savedConfigs['A18059N_3:ciecie'];
+      const mountCfg = savedConfigs['A18059N_3:montaz'];
+      const savedCuts = [
+        ...(Array.isArray(cutCfg?.savedItems) ? cutCfg.savedItems : []),
+        ...(Array.isArray(mountCfg?.savedItems) ? mountCfg.savedItems.filter((x) => x.bundleCut) : [])
+      ];
+      if (savedCuts.length > 0) {
+        profile3mCutShort = savedCuts.every((r) => {
+          const len = Number(r.length) || 0;
+          if (len <= 0 || len > 200) return false;
+          if (r.waste === 'tak' && (300 - len) > 200) return false;
+          return true;
+        });
+      }
+    }
+
+    if (has3mProfile && !profile3mCutShort) {
+      return {
+        mode: 'oversize',
+        shipPct: 100,
+        html: `<div class="psv2-cart-ship is-warn">
+          <div class="psv2-cart-ship__txt">
+            <span><strong>Przesyłka dłużycowa 3 m (Raben od 160,00\u00a0zł)</strong> — próg darmowej dostawy 299\u00a0zł nie obejmuje profili 3\u00a0m w całości. Docięcie ≤ 200\u00a0cm (bez długiego odpadu) obniża wysyłkę do DPD (24,60\u00a0zł).</span>
+          </div>
+        </div>`
+      };
+    }
+
+    if (productRows.length === 0 && serviceRows.length > 0) {
+      return {
+        mode: 'service-only',
+        shipPct: 0,
+        html: `<div class="psv2-cart-ship is-info">
+          <div class="psv2-cart-ship__txt">
+            <span><strong>Darmowa dostawa od 299\u00a0zł</strong> dotyczy zamówień z produktami (InPost / DPD, bez profili 3\u00a0m w całości).</span>
+          </div>
+        </div>`
+      };
+    }
+
+    const cutSuffix = has3mProfile && profile3mCutShort ? ' · profil docięty ≤ 200 cm (paczka DPD)' : '';
+    return {
+      mode: missingFree === 0 ? 'free' : 'progress',
+      shipPct,
+      html: `<div class="psv2-cart-ship${missingFree === 0 ? ' is-free' : ''}" style="--ps-ship-pct:${shipPct}%;">
+        <div class="psv2-cart-ship__txt">
+          ${missingFree === 0
+            ? `<span><strong>✓ Darmowa dostawa</strong> — przekroczono próg 299\u00a0zł${cutSuffix}</span>`
+            : `<span>Do darmowej dostawy (od 299\u00a0zł) brakuje <strong>${pln(missingFree)}</strong>${cutSuffix}</span>`}
+        </div>
+        <div class="psv2-cart-ship__bar" aria-hidden="true"><span></span></div>
+      </div>`
+    };
+  }
+
   function openCartModal() {
     const sum = cart.reduce((s, x) => s + x.price * x.qty, 0);
     const indexed = cart.map((item, idx) => ({ item, idx }));
@@ -232,9 +374,7 @@
     const prodSum = productRows.reduce((s, { item }) => s + item.price * item.qty, 0);
     const svcSum = serviceRows.reduce((s, { item }) => s + item.price * item.qty, 0);
     const totalLines = cart.length;
-    const freeThreshold = 299;
-    const missingFree = Math.max(0, freeThreshold - sum);
-    const shipPct = Math.min(100, Math.round((sum / freeThreshold) * 100));
+    const shippingEval = evaluateCartShipping(productRows, serviceRows, sum);
 
     const renderRow = ({ item: x, idx }) => {
       const isSvc = x.isService || String(x.sku || '').startsWith('USL-');
@@ -292,6 +432,16 @@
          </section>`
       : '';
 
+    const serviceOnlyWarnHtml = (hasServices && productRows.length === 0)
+      ? `<div class="psv2-cart-warn" role="status">
+           <div class="psv2-cart-warn__txt">
+             <strong>W koszyku jest sama usługa pracowni</strong>
+             <span>Jeśli usługę mamy wykonać na nowej taśmie LED lub profilu, dodaj też produkt do koszyka — kolejność dodawania nie ma znaczenia.</span>
+           </div>
+           ${productCtx ? `<button type="button" class="psv2-btn-outline psv2-cart-warn__btn" data-ps-act="quick-add-current">${ICONS.cart}<span>+ Dodaj aktualny produkt</span></button>` : ''}
+         </div>`
+      : '';
+
     const specsPreviewHtml = notes.length
       ? `<details class="psv2-cart-specs"${!cart.length ? ' open' : ''}>
            <summary class="psv2-cart-specs__sum">
@@ -325,14 +475,7 @@
       ? `<div class="psv2-cart-totals">
            ${productRows.length ? `<div class="psv2-cart-totals__row"><span>Produkty (${productRows.length} poz.)</span><strong>${pln(prodSum)}</strong></div>` : ''}
            ${serviceRows.length ? `<div class="psv2-cart-totals__row"><span>Usługi pracowni (${serviceRows.length} poz.)</span><strong>${pln(svcSum)}</strong></div>` : ''}
-           <div class="psv2-cart-ship${missingFree === 0 ? ' is-free' : ''}" style="--ps-ship-pct:${shipPct}%;">
-             <div class="psv2-cart-ship__txt">
-               ${missingFree === 0
-                 ? '<span><strong>✓ Darmowa dostawa</strong> — przekroczono próg 299\u00a0zł</span>'
-                 : `<span>Do darmowej dostawy (od 299\u00a0zł) brakuje <strong>${pln(missingFree)}</strong></span>`}
-             </div>
-             <div class="psv2-cart-ship__bar" aria-hidden="true"><span></span></div>
-           </div>
+           ${shippingEval.html}
            <div class="psv2-cart-totals__row is-grand">
              <div class="psv2-cart-totals__lbl">
                <span>Razem do zapłaty</span>
@@ -357,11 +500,13 @@
          </div>`
       : '';
 
-    const emptyHtml = (!cart.length && !notes.length)
-      ? `<div class="psv2-cart-empty">
+    const emptyHtml = (!cart.length)
+      ? `<div class="psv2-cart-empty${notes.length ? ' is-compact' : ''}">
            <div class="psv2-cart-empty__ico" aria-hidden="true">${ICONS.cart}</div>
            <strong>Koszyk podglądu jest pusty</strong>
-           <p>Dodaj taśmę LED, profil lub usługę pracowni (indeks <code>USL-*</code>), aby sprawdzić jak pozycje i specyfikacja wpadają do Shoper i WAPRO MAG.</p>
+           <p>${notes.length
+             ? 'Pozycje koszyka są puste, ale zapisana specyfikacja usług czeka poniżej. Dodaj produkt albo usługę ponownie.'
+             : 'Dodaj taśmę LED, profil lub usługę pracowni (indeks <code>USL-*</code>), aby sprawdzić jak pozycje i specyfikacja wpadają do Shoper i WAPRO MAG.'}</p>
            <div class="psv2-cart-empty__actions">
              ${productCtx ? `<button type="button" class="psv2-btn-primary" data-ps-act="quick-add-current">${ICONS.cart}<span>Dodaj aktualny produkt</span></button>` : ''}
              <a class="psv2-btn-outline" href="${DATA.hubUrl}">Cennik usług LED</a>
@@ -377,7 +522,7 @@
         <button type="button" class="psv2-btn-primary psv2-kinetic" data-ps-act="open-notes">${ICONS.note}${flipText(`Uwagi / szablon (${notes.length})`, 'Sprawdź specyfikację')}</button>
       </div>`;
 
-    openModal('Podgląd koszyka', emptyHtml + prodSectionHtml + svcSectionHtml + specsPreviewHtml + totalsHtml + guardHtml, {
+    openModal('Podgląd koszyka', emptyHtml + prodSectionHtml + svcSectionHtml + serviceOnlyWarnHtml + specsPreviewHtml + totalsHtml + guardHtml, {
       extraClass: 'cart',
       badge: totalLines > 0 ? `${totalLines} poz.` : (notes.length ? `${notes.length} uwag` : ''),
       subtitle: 'Produkty i usługi pracowni · podgląd Shoper / WAPRO MAG',
@@ -693,55 +838,252 @@
     return { wire: chosen, colorOptions, needsHeavy, activeGauge, currentA, dropThinPct };
   }
 
+  /* V34: Pure per-row saved spec helpers (locks model + cut/mount/solder + length + offcut) */
+  function isValidNumberRange(val, minVal, maxVal) {
+    if (val === '' || val === null || val === undefined) return false;
+    const n = Number(String(val).replace(',', '.'));
+    return Number.isFinite(n) && n >= minVal && n <= maxVal;
+  }
+
+  function formatCiecieRowText(r) {
+    return `${r.length} cm / cięcie ${r.angle}° / ${r.waste === 'tak' ? 'odeślij' : 'zostaw'}`;
+  }
+
+  function formatLutRowText(r) {
+    const patShort = { single: '1 koniec', double: 'oba końce', bridge: 'mostek', direct: 'na styk' }[r.connPattern || 'single'] || '1 koniec';
+    const wireTxt = r.connPattern === 'direct' ? '' : ` / przewód ${r.wireTierCm || 15} cm`;
+    const typeTxt = !isStripProduct ? ` / ${(r.stripType || 'mono').toUpperCase()}` : '';
+    return `${r.length} cm / ${patShort}${wireTxt}${typeTxt}`;
+  }
+
+  function formatMontazRowText(r) {
+    const exitShort = { lewa: 'lewa', prawa: 'prawa', spod: 'od spodu', dwustronne: 'oba końce' }[r.wireExit || 'lewa'] || 'lewa';
+    const rowsLbl = r.stripRows === 3
+      ? `3 taśmy (${r.stripWidth3 || '8 mm'}, ${r.stripType3 || 'MONO'})`
+      : (r.stripRows === 2 ? '2 taśmy' : '1 taśma');
+    const extras = [
+      r.bundleCut ? '+cięcie 90°' : '',
+      r.bundleSolder ? '+lutowanie' : '',
+      r.waste === 'tak' ? 'odeślij' : 'zostaw'
+    ].filter(Boolean).join(' / ');
+    return `${r.length} cm / ${rowsLbl} / wyjście: ${exitShort} / ${extras}`;
+  }
+
+  function formatSavedRowText(mode, r) {
+    if (mode === 'ciecie') return formatCiecieRowText(r);
+    if (mode === 'lutowanie') return formatLutRowText(r);
+    if (mode === 'montaz') return formatMontazRowText(r);
+    return '';
+  }
+
+  function buildDraftRow(mode, state) {
+    const snap = getCurrentModelSnap(mode, state);
+    if (mode === 'ciecie') {
+      if (!isValidNumberRange(state.draftLength, 5, 300)) return null;
+      return {
+        id: 'draft',
+        isDraft: true,
+        modelSku: snap.sku,
+        modelLabel: snap.short,
+        profileClass: state.profileClass || 'std',
+        length: Math.round(Number(state.draftLength)),
+        pieces: Math.max(1, Math.min(99, Math.floor(Number(state.draftPieces) || 1))),
+        angle: state.angle === '45' ? '45' : '90',
+        waste: state.wasteOption === 'tak' ? 'tak' : 'nie',
+        inCart: false
+      };
+    }
+    if (mode === 'lutowanie') {
+      if (!isValidNumberRange(state.draftLength, 5, 1000)) return null;
+      return {
+        id: 'draft',
+        isDraft: true,
+        modelSku: snap.sku,
+        modelLabel: snap.short,
+        stripType: state.stripType || 'mono',
+        stripTech: state.stripTech || 'smd',
+        isIP: !!state.isIP,
+        connPattern: state.connPattern || 'single',
+        wireTierCm: Number(state.wireTierCm) || 15,
+        length: Math.round(Number(state.draftLength)),
+        pieces: Math.max(1, Math.min(99, Math.floor(Number(state.draftPieces) || 1))),
+        waste: state.wasteOption === 'tak' ? 'tak' : 'nie',
+        inCart: false
+      };
+    }
+    if (mode === 'montaz') {
+      if (!isValidNumberRange(state.draftLength, 10, 300)) return null;
+      const rows = [1, 2, 3].includes(Number(state.stripRows)) ? Number(state.stripRows) : 1;
+      return {
+        id: 'draft',
+        isDraft: true,
+        modelSku: snap.sku,
+        modelLabel: snap.short,
+        profileClass: state.profileClass || 'std',
+        stripType: state.stripType || 'mono',
+        stripRows: rows,
+        stripWidth3: state.stripWidth3 || '8 mm',
+        stripType3: state.stripType3 || 'MONO',
+        stripModel3: String(state.stripModel3 || '').trim(),
+        length: Math.round(Number(state.draftLength)),
+        pieces: Math.max(1, Math.min(99, Math.floor(Number(state.draftPieces) || 1))),
+        wireExit: state.wireExit || 'lewa',
+        wireTierCm: Number(state.wireTierCm) || 15,
+        bundleCut: !!state.bundleCut,
+        bundleSolder: !!state.bundleSolder,
+        waste: state.wasteOption === 'tak' ? 'tak' : 'nie',
+        inCart: false
+      };
+    }
+    return null;
+  }
+
+  function getEffectiveRows(mode, state, opts = {}) {
+    const saved = Array.isArray(state.savedItems) ? state.savedItems : [];
+    const draft = buildDraftRow(mode, state);
+    if (opts.onlyPending) {
+      return [...saved.filter((x) => !x.inCart), ...(draft ? [draft] : [])];
+    }
+    return [...saved, ...(draft ? [draft] : [])];
+  }
+
+  function priceSingleRow(mode, r) {
+    const pieces = Math.max(1, Math.floor(Number(r.pieces) || 1));
+    if (mode === 'ciecie') {
+      const cls = DATA.profileClasses[r.profileClass] || DATA.profileClasses.std;
+      const unit = r.angle === '45' ? cls.price45 : cls.price90;
+      return { cost: unit * pieces, isQuote: false, skus: [r.angle === '45' ? cls.sku45 : cls.sku90] };
+    }
+    if (mode === 'lutowanie') {
+      const rate = DATA.solderRates[r.stripType] || DATA.solderRates.mono;
+      const ptsPerUnit = (r.connPattern === 'double' || r.connPattern === 'bridge') ? 2 : 1;
+      const totalPts = ptsPerUnit * pieces;
+      let cost = rate.price * totalPts;
+      const skus = [rate.sku];
+      if (r.isIP) {
+        cost += DATA.ipSealAddon.price * totalPts;
+        skus.push(DATA.ipSealAddon.sku);
+      }
+      if (r.connPattern !== 'direct') {
+        const tier = DATA.wireTiers.find((t) => t.cm === Number(r.wireTierCm)) || DATA.wireTiers[0];
+        if (tier && tier.cm > 15) {
+          const isMulti = r.stripType === 'rgb' || r.stripType === 'rgbw';
+          const leadCount = r.connPattern === 'double' ? (2 * pieces) : pieces;
+          cost += (isMulti ? tier.rgbPrice : tier.basePrice) * leadCount;
+          skus.push(isMulti ? tier.skuRgb : tier.skuBase);
+        }
+      }
+      return { cost, isQuote: false, skus };
+    }
+    if (mode === 'montaz') {
+      if (Number(r.stripRows) === 3) {
+        return { cost: 0, isQuote: true, skus: [] };
+      }
+      const rows = Number(r.stripRows) === 2 ? 2 : 1;
+      const stripM = ((Number(r.length) || 0) * pieces / 100) * rows;
+      const billedMb = Math.max(1, Math.ceil(stripM));
+      let cost = billedMb * 25.00;
+      const skus = ['USL-MON-MB'];
+      if (r.bundleCut) {
+        const cls = r.profileClass === 'arch' || rows === 2 ? DATA.profileClasses.arch : DATA.profileClasses.std;
+        cost += cls.price90 * pieces;
+        skus.push(cls.sku90);
+      }
+      if (r.bundleSolder) {
+        const rate = DATA.solderRates[r.stripType] || DATA.solderRates.mono;
+        const pts = pieces * (r.wireExit === 'dwustronne' ? 2 : 1) * rows;
+        cost += rate.price * pts;
+        skus.push(rate.sku);
+      }
+      return { cost, isQuote: false, skus };
+    }
+    return { cost: 0, isQuote: false, skus: [] };
+  }
+
   /* Returns deterministic gross/net estimate AND concrete WAPRO MAG / Shoper USL-* line items */
-  function calcEstimate(mode, state) {
+  function calcEstimate(mode, state, opts = {}) {
     const items = [];
+    const snap = getCurrentModelSnap(mode, state);
 
     if (mode === 'lutowanie' || mode === 'przewody') {
-      const rate = DATA.solderRates[state.stripType] || DATA.solderRates.mono;
-      const pattern = state.connPattern || 'single';
-      const ptsPerUnit = (pattern === 'double' || pattern === 'bridge') ? 2 : 1;
-      const units = Math.max(1, Math.min(99, Math.floor(Number(state.units) || 1)));
-      const totalPts = ptsPerUnit * units;
+      const rows = getEffectiveRows('lutowanie', state, opts);
+      if (!rows.length) {
+        return {
+          cost: 0,
+          label: '0,00\u00a0zł',
+          netLabel: '0,00\u00a0zł',
+          breakdown: 'Wpisz długość odcinka (5–1000 cm)',
+          cartLineItems: [],
+          totalPts: 0,
+          leadTime: '+1–2 dni robocze'
+        };
+      }
 
-      items.push({
-        sku: rate.sku,
-        name: `Lutowanie taśmy LED ${rate.label} IP20 (przewód 15 cm w cenie)`,
-        price: rate.price,
-        qty: totalPts,
-        unit: 'pkt',
-        isService: true
-      });
+      const grouped = new Map();
+      const pushLine = (key, payload, rowMeta) => {
+        const cur = grouped.get(key);
+        if (cur) {
+          cur.qty += payload.qty;
+          if (rowMeta && !cur._metas.includes(rowMeta)) cur._metas.push(rowMeta);
+        } else {
+          grouped.set(key, { ...payload, _metas: rowMeta ? [rowMeta] : [] });
+        }
+      };
 
-      if (state.isIP) {
-        items.push({
-          sku: DATA.ipSealAddon.sku,
-          name: DATA.ipSealAddon.name,
-          price: DATA.ipSealAddon.price,
+      let totalPtsAll = 0;
+      rows.forEach((r) => {
+        const rate = DATA.solderRates[r.stripType] || DATA.solderRates.mono;
+        const pattern = r.connPattern || 'single';
+        const ptsPerUnit = (pattern === 'double' || pattern === 'bridge') ? 2 : 1;
+        const units = Math.max(1, Math.min(99, Math.floor(Number(r.pieces) || 1)));
+        const totalPts = ptsPerUnit * units;
+        totalPtsAll += totalPts;
+        const rowMeta = `${r.modelLabel ? r.modelLabel + ' · ' : ''}${formatLutRowText(r)}${units > 1 ? ` × ${units}` : ''}`;
+
+        pushLine(rate.sku, {
+          sku: rate.sku,
+          name: `Lutowanie taśmy LED ${rate.label} IP20 (przewód 15 cm w cenie)`,
+          price: rate.price,
           qty: totalPts,
           unit: 'pkt',
           isService: true
-        });
-      }
+        }, rowMeta);
 
-      if (pattern !== 'direct') {
-        const tierCm = Number(state.wireTierCm) || 15;
-        const tier = DATA.wireTiers.find((t) => t.cm === tierCm) || DATA.wireTiers[0];
-        if (tier && tier.cm > 15) {
-          const isMulti = state.stripType === 'rgb' || state.stripType === 'rgbw';
-          const leadCount = pattern === 'double' ? (2 * units) : units;
-          const unitPrice = isMulti ? tier.rgbPrice : tier.basePrice;
-          const sku = isMulti ? tier.skuRgb : tier.skuBase;
-          items.push({
-            sku,
-            name: `Dopłata za dłuższy przewód ${tier.cm} cm (${isMulti ? 'RGB/RGBW ×1,5' : 'MONO/CCT'})`,
-            price: unitPrice,
-            qty: leadCount,
-            unit: 'odc.',
+        if (r.isIP) {
+          pushLine(DATA.ipSealAddon.sku, {
+            sku: DATA.ipSealAddon.sku,
+            name: DATA.ipSealAddon.name,
+            price: DATA.ipSealAddon.price,
+            qty: totalPts,
+            unit: 'pkt',
             isService: true
-          });
+          }, rowMeta);
         }
-      }
+
+        if (pattern !== 'direct') {
+          const tier = DATA.wireTiers.find((t) => t.cm === Number(r.wireTierCm)) || DATA.wireTiers[0];
+          if (tier && tier.cm > 15) {
+            const isMulti = r.stripType === 'rgb' || r.stripType === 'rgbw';
+            const leadCount = pattern === 'double' ? (2 * units) : units;
+            const unitPrice = isMulti ? tier.rgbPrice : tier.basePrice;
+            const sku = isMulti ? tier.skuRgb : tier.skuBase;
+            pushLine(sku, {
+              sku,
+              name: `Dopłata za dłuższy przewód ${tier.cm} cm (${isMulti ? 'RGB/RGBW ×1,5' : 'MONO/CCT'})`,
+              price: unitPrice,
+              qty: leadCount,
+              unit: 'odc.',
+              isService: true
+            }, rowMeta);
+          }
+        }
+      });
+
+      grouped.forEach((val) => {
+        const { _metas, ...line } = val;
+        line.meta = _metas.join('; ');
+        items.push(line);
+      });
 
       const cost = items.reduce((s, it) => s + it.price * it.qty, 0);
       const parts = items.map((it) => `${it.qty} × ${pln(it.price)} (${it.sku})`);
@@ -751,90 +1093,195 @@
         netLabel: netPln(cost),
         breakdown: parts.join(' + '),
         cartLineItems: items,
-        totalPts,
+        totalPts: totalPtsAll,
         leadTime: '+1–2 dni robocze'
       };
     }
 
     if (mode === 'ciecie') {
-      const cls = DATA.profileClasses[state.profileClass] || DATA.profileClasses.std;
-      const is45 = state.angle === '45';
-      const unitPrice = is45 ? cls.price45 : cls.price90;
-      const sku = is45 ? cls.sku45 : cls.sku90;
-      const cuts = Math.max(1, state.segments.reduce((s, r) => s + Math.max(1, Math.floor(Number(r.pieces) || 1)), 0));
-
-      items.push({
-        sku,
-        name: `Cięcie profilu LED + klosza ${is45 ? '45° narożnik' : '90°'} (${cls.shortName})`,
-        price: unitPrice,
-        qty: cuts,
-        unit: 'cięcie',
-        isService: true
-      });
-
-      const cost = unitPrice * cuts;
-      return {
-        cost,
-        label: pln(cost),
-        netLabel: netPln(cost),
-        breakdown: `${cuts} ${cuts === 1 ? 'cięcie' : 'cięcia/cięć'} × ${pln(unitPrice)} (${sku})`,
-        cartLineItems: items,
-        cuts,
-        leadTime: state.profileClass === 'arch' ? '+2–4 dni robocze' : '+1–2 dni robocze'
-      };
-    }
-
-    if (mode === 'montaz') {
-      const totalPieces = Math.max(1, state.segments.reduce((s, r) => s + Math.max(1, Math.floor(Number(r.pieces) || 1)), 0));
-      const totalCm = state.segments.reduce((s, r) => s + (Math.max(0, Number(r.length) || 0) * Math.max(1, Math.floor(Number(r.pieces) || 1))), 0);
-      const stripRows = state.stripRows === 2 ? 2 : 1;
-      const fixtureM = totalCm > 0 ? totalCm / 100 : 1;
-      const stripM = fixtureM * stripRows;
-      const billedMb = Math.max(1, Math.ceil(stripM));
-
-      items.push({
-        sku: 'USL-MON-MB',
-        name: 'Wklejenie taśmy w profil + złożenie oprawy „Plug & Play”',
-        price: 25.00,
-        qty: billedMb,
-        unit: 'mb',
-        isService: true
-      });
-
-      if (state.bundleCut) {
-        const cls = state.profileClass === 'arch' || stripRows === 2 ? DATA.profileClasses.arch : DATA.profileClasses.std;
-        items.push({
-          sku: cls.sku90,
-          name: `Cięcie profilu LED + klosza 90° (${cls.shortName})`,
-          price: cls.price90,
-          qty: totalPieces,
-          unit: 'cięcie',
-          isService: true
-        });
+      const rows = getEffectiveRows('ciecie', state, opts);
+      if (!rows.length) {
+        return {
+          cost: 0,
+          label: '0,00\u00a0zł',
+          netLabel: '0,00\u00a0zł',
+          breakdown: 'Wpisz długość odcinka (5–300 cm)',
+          cartLineItems: [],
+          cuts: 0,
+          leadTime: state.profileClass === 'arch' ? '+2–4 dni robocze' : '+1–2 dni robocze'
+        };
       }
 
-      if (state.bundleSolder) {
-        const rate = DATA.solderRates[state.stripType] || DATA.solderRates.mono;
-        const pts = totalPieces * (state.wireExit === 'dwustronne' ? 2 : 1);
-        items.push({
-          sku: rate.sku,
-          name: `Lutowanie taśmy LED ${rate.label} IP20 (przewód 15 cm w cenie)`,
-          price: rate.price,
-          qty: pts,
-          unit: 'pkt',
-          isService: true
-        });
-      }
+      const grouped = new Map();
+      let totalCuts = 0;
+      let hasArch = false;
+      rows.forEach((r) => {
+        const cls = DATA.profileClasses[r.profileClass] || DATA.profileClasses.std;
+        if (cls.id === 'arch') hasArch = true;
+        const is45 = r.angle === '45';
+        const unitPrice = is45 ? cls.price45 : cls.price90;
+        const sku = is45 ? cls.sku45 : cls.sku90;
+        const qty = Math.max(1, Math.floor(Number(r.pieces) || 1));
+        totalCuts += qty;
+        const rowMeta = `${r.modelLabel ? r.modelLabel + ' · ' : ''}${formatCiecieRowText(r)}${qty > 1 ? ` × ${qty}` : ''}`;
+        const cur = grouped.get(sku);
+        if (cur) {
+          cur.qty += qty;
+          cur._metas.push(rowMeta);
+        } else {
+          grouped.set(sku, {
+            sku,
+            name: `Cięcie profilu LED + klosza ${is45 ? '45° narożnik' : '90°'} (${cls.shortName})`,
+            price: unitPrice,
+            qty,
+            unit: 'cięcie',
+            isService: true,
+            _metas: [rowMeta]
+          });
+        }
+      });
+
+      grouped.forEach((val) => {
+        const { _metas, ...line } = val;
+        line.meta = _metas.join('; ');
+        items.push(line);
+      });
 
       const cost = items.reduce((s, it) => s + it.price * it.qty, 0);
-      const parts = items.map((it) => `${it.qty} ${it.unit} × ${pln(it.price)} (${it.sku})`);
+      const parts = items.map((it) => `${it.qty} × ${pln(it.price)} (${it.sku})`);
       return {
         cost,
         label: pln(cost),
         netLabel: netPln(cost),
         breakdown: parts.join(' + '),
         cartLineItems: items,
-        fixtureM,
+        cuts: totalCuts,
+        leadTime: hasArch ? '+2–4 dni robocze' : '+1–2 dni robocze'
+      };
+    }
+
+    if (mode === 'montaz') {
+      const rows = getEffectiveRows('montaz', state, opts);
+      const stdRows = rows.filter((r) => Number(r.stripRows) !== 3);
+      const quoteRows = rows.filter((r) => Number(r.stripRows) === 3);
+
+      if (!rows.length) {
+        if (Number(state.stripRows) === 3) {
+          return {
+            cost: 0,
+            isQuoteOnly: true,
+            hasQuoteRows: true,
+            label: 'Wycena',
+            netLabel: '3 taśmy LED · wycena indyw.',
+            breakdown: 'Wklejenie 3 taśm LED — wycena indywidualna',
+            cartLineItems: [],
+            fixtureM: 0,
+            billedMb: 0,
+            leadTime: '+2–4 dni robocze'
+          };
+        }
+        return {
+          cost: 0,
+          label: '0,00\u00a0zł',
+          netLabel: '0,00\u00a0zł',
+          breakdown: 'Wpisz długość oprawy (10–300 cm)',
+          cartLineItems: [],
+          fixtureM: 0,
+          billedMb: 0,
+          leadTime: '+2–4 dni robocze'
+        };
+      }
+
+      if (!stdRows.length && quoteRows.length > 0) {
+        const totalFixtureM = quoteRows.reduce((s, r) => s + ((Number(r.length) || 0) * Math.max(1, Number(r.pieces) || 1)) / 100, 0);
+        return {
+          cost: 0,
+          isQuoteOnly: true,
+          hasQuoteRows: true,
+          label: 'Wycena',
+          netLabel: `3 taśmy LED · ${totalFixtureM.toFixed(2).replace('.', ',')} m`,
+          breakdown: `Montaż 3 taśm LED (${quoteRows.length} poz.) — wycena indywidualna`,
+          cartLineItems: [],
+          fixtureM: totalFixtureM,
+          billedMb: 0,
+          leadTime: '+2–4 dni robocze'
+        };
+      }
+
+      let totalFixtureM = 0;
+      let totalStripM = 0;
+      const monMetas = [];
+      const cutGroups = new Map();
+      const solderGroups = new Map();
+
+      stdRows.forEach((r) => {
+        const qty = Math.max(1, Math.floor(Number(r.pieces) || 1));
+        const rowsN = Number(r.stripRows) === 2 ? 2 : 1;
+        const fM = ((Number(r.length) || 0) * qty) / 100;
+        totalFixtureM += fM;
+        totalStripM += fM * rowsN;
+        const rowMeta = `${r.modelLabel ? r.modelLabel + ' · ' : ''}${formatMontazRowText(r)}${qty > 1 ? ` × ${qty}` : ''}`;
+        monMetas.push(rowMeta);
+
+        if (r.bundleCut) {
+          const cls = r.profileClass === 'arch' || rowsN === 2 ? DATA.profileClasses.arch : DATA.profileClasses.std;
+          const cur = cutGroups.get(cls.sku90);
+          if (cur) { cur.qty += qty; cur._metas.push(rowMeta); }
+          else {
+            cutGroups.set(cls.sku90, {
+              sku: cls.sku90,
+              name: `Cięcie profilu LED + klosza 90° (${cls.shortName})`,
+              price: cls.price90,
+              qty,
+              unit: 'cięcie',
+              isService: true,
+              _metas: [rowMeta]
+            });
+          }
+        }
+        if (r.bundleSolder) {
+          const rate = DATA.solderRates[r.stripType] || DATA.solderRates.mono;
+          const pts = qty * (r.wireExit === 'dwustronne' ? 2 : 1) * rowsN;
+          const cur = solderGroups.get(rate.sku);
+          if (cur) { cur.qty += pts; cur._metas.push(rowMeta); }
+          else {
+            solderGroups.set(rate.sku, {
+              sku: rate.sku,
+              name: `Lutowanie taśmy LED ${rate.label} IP20 (przewód 15 cm w cenie)`,
+              price: rate.price,
+              qty: pts,
+              unit: 'pkt',
+              isService: true,
+              _metas: [rowMeta]
+            });
+          }
+        }
+      });
+
+      const billedMb = Math.max(1, Math.ceil(totalStripM));
+      items.push({
+        sku: 'USL-MON-MB',
+        name: 'Wklejenie taśmy w profil + złożenie oprawy „Plug & Play”',
+        price: 25.00,
+        qty: billedMb,
+        unit: 'mb',
+        meta: monMetas.join('; '),
+        isService: true
+      });
+      cutGroups.forEach((v) => { const { _metas, ...line } = v; line.meta = _metas.join('; '); items.push(line); });
+      solderGroups.forEach((v) => { const { _metas, ...line } = v; line.meta = _metas.join('; '); items.push(line); });
+
+      const cost = items.reduce((s, it) => s + it.price * it.qty, 0);
+      const parts = items.map((it) => `${it.qty} ${it.unit} × ${pln(it.price)} (${it.sku})`);
+      if (quoteRows.length > 0) parts.push(`+ ${quoteRows.length} poz. (3 taśmy — wycena)`);
+      return {
+        cost,
+        hasQuoteRows: quoteRows.length > 0,
+        label: pln(cost),
+        netLabel: quoteRows.length > 0 ? `${netPln(cost)} + wycena 3×LED` : netPln(cost),
+        breakdown: parts.join(' + '),
+        cartLineItems: items,
+        fixtureM: totalFixtureM,
         billedMb,
         leadTime: '+2–4 dni robocze'
       };
@@ -867,6 +1314,7 @@
           price: DATA.ipSealAddon.price,
           qty,
           unit: 'odc.',
+          meta: `${snap.short} · ${String(m).replace('.', ',')} m × ${qty} szt. / gotowy IP67`,
           isService: true
         });
       }
@@ -892,6 +1340,7 @@
     const dcWireCm = Number(state.dcWireCm) || 15;
     const dcKindLbl = state.dcKind === 'gniazdo' ? 'gniazda DC' : 'wtyku DC';
     const pairTypeLbl = (state.pairType || 'mono').toUpperCase();
+    const modelPrefix = productCtx ? `${snap.short} · ` : '';
 
     if (dcQty > 0) {
       items.push({
@@ -900,6 +1349,7 @@
         price: DATA.accessoryRates.dcPlug.price,
         qty: dcQty,
         unit: 'szt.',
+        meta: `${modelPrefix}${dcKindLbl} / przewód ${dcWireCm} cm`,
         isService: true
       });
       if (dcWireCm >= 50) {
@@ -909,6 +1359,7 @@
           price: 4.00,
           qty: dcQty,
           unit: 'szt.',
+          meta: `${modelPrefix}przewód ${dcWireCm} cm do ${dcKindLbl}`,
           isService: true
         });
       }
@@ -923,6 +1374,7 @@
         price: DATA.accessoryRates.pairing.price,
         qty: pairQty,
         unit: 'kpl.',
+        meta: `${modelPrefix}${state.pairType === 'digital' ? `DIGITAL SPI · ${state.digitalLenM || 5} m` : `${pairTypeLbl} · przewód ${dcWireCm} cm`}`,
         isService: true
       });
     }
@@ -933,6 +1385,7 @@
         price: DATA.accessoryRates.customUnit.price,
         qty: customPln,
         unit: 'szt.',
+        meta: `${modelPrefix}${state.notes.trim() || 'Wycena indywidualna'}`,
         isService: true
       });
     }
@@ -1478,7 +1931,8 @@
 
   function renderMountServiceDiagram(rows, wireExit, totalM) {
     const W = 440, H = 104;
-    const h = rows === 2 ? 48 : 34;
+    const nRows = rows === 3 ? 3 : (rows === 2 ? 2 : 1);
+    const h = nRows === 3 ? 60 : (nRows === 2 ? 48 : 34);
     const y = Math.round((H - h) / 2) + 4;
     const sx = 86, sw = 268;
     let body = '';
@@ -1489,22 +1943,27 @@
     body += `<rect x="${sx + sw}" y="${y}" width="6" height="${h}" rx="1.5" fill="#94a3b8" stroke="#475569" stroke-width="0.9"/>`;
 
     // Inner channel
-    body += `<rect x="${sx + 2}" y="${y + 5}" width="${sw - 4}" height="${h - 10}" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="0.7"/>`;
+    body += `<rect x="${sx + 2}" y="${y + 4}" width="${sw - 4}" height="${h - 8}" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="0.7"/>`;
 
-    // 1 or 2 LED strips mounted cleanly inside channel
-    const rowYs = rows === 2 ? [y + h * 0.34, y + h * 0.66] : [y + h / 2];
+    // 1, 2 or 3 LED strips mounted cleanly inside channel
+    const rowYs = nRows === 3
+      ? [y + h * 0.25, y + h * 0.50, y + h * 0.75]
+      : (nRows === 2 ? [y + h * 0.34, y + h * 0.66] : [y + h / 2]);
+    const stripH = nRows === 3 ? 8 : 10;
+    const ledH = nRows === 3 ? 4.8 : 6.4;
     rowYs.forEach((ry) => {
-      body += `<rect x="${sx + 10}" y="${(ry - 5).toFixed(1)}" width="${sw - 20}" height="10" rx="1" fill="#e9e9e5" stroke="#a6a7a1" stroke-width="0.7"/>`;
+      body += `<rect x="${sx + 10}" y="${(ry - stripH / 2).toFixed(1)}" width="${sw - 20}" height="${stripH}" rx="1" fill="#e9e9e5" stroke="#a6a7a1" stroke-width="0.7"/>`;
       for (let i = 0; i < 8; i++) {
         const lx = sx + 24 + i * 31;
-        body += `<rect x="${lx}" y="${(ry - 3.2).toFixed(1)}" width="7.5" height="6.4" rx="1" fill="#f3a755"/>`;
+        body += `<rect x="${lx}" y="${(ry - ledH / 2).toFixed(1)}" width="7.5" height="${ledH}" rx="1" fill="#f3a755"/>`;
       }
     });
 
     // Semi-transparent opal diffuser sliding over the right half so customer sees BOTH strip inside + diffuser!
     body += `<rect x="${sx + Math.round(sw * 0.56)}" y="${y + 3}" width="${Math.round(sw * 0.44) - 2}" height="${h - 6}" rx="1.5" fill="#ffffff" fill-opacity="0.74" stroke="#94a3b8" stroke-width="0.9"/>`;
     body += `<text x="${sx + Math.round(sw * 0.78)}" y="${y - 6}" text-anchor="middle" fill="#536273" font-family="Montserrat, -apple-system, sans-serif" font-size="9.5" font-weight="700">Klosz + zaślepki</text>`;
-    body += `<text x="${sx + Math.round(sw * 0.28)}" y="${y - 6}" text-anchor="middle" fill="#212a35" font-family="Montserrat, -apple-system, sans-serif" font-size="9.5" font-weight="700">${rows === 2 ? '2 taśmy LED' : 'Taśma LED'} · ${esc(totalM)} m</text>`;
+    const stripCap = nRows === 3 ? '3 taśmy LED (wycena)' : (nRows === 2 ? '2 taśmy LED' : 'Taśma LED');
+    body += `<text x="${sx + Math.round(sw * 0.28)}" y="${y - 6}" text-anchor="middle" fill="${nRows === 3 ? '#e14e26' : '#212a35'}" font-family="Montserrat, -apple-system, sans-serif" font-size="9.5" font-weight="700">${stripCap} · ${esc(totalM)} m</text>`;
 
     // Live wire exit visualization (lewa / prawa / spod / dwustronne)
     const drawExitLeft = () => {
@@ -1520,11 +1979,11 @@
     else if (wireExit === 'spod') {
       const mx = sx + 38;
       body += `<circle cx="${mx}" cy="${y + h / 2}" r="4.5" fill="#1e293b" fill-opacity="0.18" stroke="#e14e26" stroke-width="1.2"/>`;
-      body += `<path d="M ${mx - 2} ${y + h / 2} V ${y + h + 16}" stroke="#dc2626" stroke-width="2.2" stroke-linecap="round"/>`;
-      body += `<path d="M ${mx + 2} ${y + h / 2} V ${y + h + 16}" stroke="#1e293b" stroke-width="2.2" stroke-linecap="round"/>`;
+      body += `<path d="M ${mx - 2} ${y + h / 2} V ${Math.min(H - 2, y + h + 14)}" stroke="#dc2626" stroke-width="2.2" stroke-linecap="round"/>`;
+      body += `<path d="M ${mx + 2} ${y + h / 2} V ${Math.min(H - 2, y + h + 14)}" stroke="#1e293b" stroke-width="2.2" stroke-linecap="round"/>`;
     } else drawExitLeft();
 
-    return `<svg class="psv2-strip-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Rysunek montażu taśmy LED w profilu" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
+    return `<svg class="psv2-strip-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Rysunek montażu ${nRows === 3 ? '3 taśm LED' : (nRows === 2 ? '2 taśm LED' : 'taśmy LED')} w profilu" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
   }
 
   function renderAccessoryServiceDiagram(state) {
@@ -1941,7 +2400,10 @@
     }
     if (mode === 'montaz') {
       const exitMap = { lewa: 'lewa zaślepka', prawa: 'prawa zaślepka', spod: 'otwór od spodu', dwustronne: 'oba końce' };
-      const rows = state.stripRows === 2 ? 2 : 1;
+      const rows = [1, 2, 3].includes(Number(state.stripRows)) ? Number(state.stripRows) : 1;
+      if (rows === 3) {
+        return `Wklejenie 3 taśm LED (${state.stripWidth3 || '8 mm'}, ${state.stripType3 || 'MONO'}) — wycena indywidualna · wyjście: ${exitMap[state.wireExit || 'lewa']}.`;
+      }
       return `Wklejenie taśmy (${rows}×) + wyjście (${exitMap[state.wireExit || 'lewa']}) + klosz, zaślepki i test świecenia.`;
     }
     const accMode = state.accMode || 'dc';
@@ -1979,17 +2441,25 @@
     if (mode === 'ciecie') {
       const isArch = state.profileClass === 'arch';
       const is45 = state.angle === '45';
-      const seg = state.segments[0] || { length: '142', pieces: '1' };
+      const lastSaved = (state.savedItems && state.savedItems.length) ? state.savedItems[state.savedItems.length - 1] : null;
+      const diagLen = isValidNumberRange(state.draftLength, 5, 300)
+        ? state.draftLength
+        : (lastSaved ? String(lastSaved.length) : '142');
+      const diagPcs = isValidNumberRange(state.draftLength, 5, 300)
+        ? (state.draftPieces || '1')
+        : (lastSaved ? String(lastSaved.pieces || 1) : '1');
       return `
         <div class="psv2-clean-stage" data-ps-bp>
-          ${renderCutServiceDiagram(isArch, is45, seg.length, seg.pieces).replace('class="psv2-strip-svg"', 'class="psv2-strip-svg is-stage"')}
+          ${renderCutServiceDiagram(isArch, is45, diagLen, diagPcs).replace('class="psv2-strip-svg"', 'class="psv2-strip-svg is-stage"')}
         </div>`;
     }
 
     if (mode === 'montaz') {
-      const rows = state.stripRows === 2 ? 2 : 1;
-      const totalCm = state.segments.reduce((s, r) => s + (Math.max(0, Number(r.length) || 0) * Math.max(1, Math.floor(Number(r.pieces) || 1))), 0);
-      const totalM = (totalCm / 100).toFixed(2).replace('.', ',');
+      const rows = [1, 2, 3].includes(Number(state.stripRows)) ? Number(state.stripRows) : 1;
+      const effRows = getEffectiveRows('montaz', state);
+      const totalCm = effRows.reduce((s, r) => s + ((Number(r.length) || 0) * Math.max(1, Math.floor(Number(r.pieces) || 1))), 0);
+      const fallbackCm = Number(state.draftLength) || 142;
+      const totalM = ((totalCm > 0 ? totalCm : fallbackCm) / 100).toFixed(2).replace('.', ',');
       return `
         <div class="psv2-clean-stage" data-ps-bp>
           ${renderMountServiceDiagram(rows, state.wireExit || 'lewa', totalM).replace('class="psv2-strip-svg"', 'class="psv2-strip-svg is-stage"')}
@@ -2049,51 +2519,60 @@
     const wasteLbl = state.wasteOption === 'tak' ? 'TAK (odesłać z zamówieniem)' : 'NIE (utylizacja w pracowni — oszczędza gabaryt)';
 
     if (mode === 'lutowanie' || mode === 'przewody') {
-      const rate = DATA.solderRates[state.stripType] || DATA.solderRates.mono;
-      const patternNames = {
-        single: 'Przewód zasilający (1 koniec = 1 lut)',
-        double: 'Zasilanie dwustronne (oba końce = 2 luty)',
-        bridge: 'Przewód łączący 2 odcinki / narożnik (2 luty)',
-        direct: 'Zlutowanie 2 odcinków taśmy bezpośrednio (1 lut)'
-      };
-      const leadTxt = state.connPattern === 'direct'
-        ? 'Bez przewodu (lutowanie pad-do-padu)'
-        : `${state.wireTierCm || 15} cm · przekrój fabryczny ${factoryCrossSection(elec, state.wireTierCm)}`;
+      const rows = getEffectiveRows('lutowanie', state);
+      const lines = rows.map((r, i) => {
+        const rate = DATA.solderRates[r.stripType] || DATA.solderRates.mono;
+        const modelTxt = r.modelLabel ? ` [${r.modelLabel}]` : '';
+        const leadTxt = r.connPattern === 'direct'
+          ? 'bez przewodu (na styk)'
+          : `przewód ${r.wireTierCm || 15} cm (${factoryCrossSection(elec, r.wireTierCm)})`;
+        return `   #${i + 1}: ${formatLutRowText(r)} × ${r.pieces} szt. · ${rate.label} · ${leadTxt}${modelTxt}`;
+      });
       return [
         productCtx ? `Produkt: ${productCtx.sku} (${productCtx.name})` : null,
-        `1) Odcinek / układ: ${state.lengthCm || '150'} cm × ${state.units || 1} szt. · ${rate.label} · ${(state.stripTech || 'smd').toUpperCase()} · ${state.isIP ? 'IP54–IP67 (silikon PRO)' : 'IP20'}`,
-        `2) Sposób łączenia i przewód: ${patternNames[state.connPattern || 'single']} · ${leadTxt}`,
-        `3) Czy odsyłać odpady: ${wasteLbl}`,
+        `1) Zapisane odcinki lutowania (${rows.length}):`,
+        ...(lines.length ? lines : [`   150 cm / 1 koniec / przewód 15 cm × 1 szt.`]),
+        `2) Czy odsyłać odpady: ${wasteLbl}`,
         state.notes.trim() ? `Dodatkowe uwagi: ${state.notes.trim()}` : null,
-        `Indeksy usługowe: ${skuSummary} → ${est.label} brutto (${est.netLabel} netto)`,
+        `Indeksy usługowe: ${skuSummary || 'brak'} → ${est.label} brutto (${est.netLabel} netto)`,
         `Warunki: wyłącznie przedpłata, brak zwrotu (art. 38 pkt 3), czas realizacji ${est.leadTime}.`
       ].filter(Boolean).join('\n');
     }
 
     if (mode === 'ciecie') {
-      const cls = DATA.profileClasses[state.profileClass] || DATA.profileClasses.std;
-      const segTxt = state.segments.filter((s) => s.length).map((s) => `${s.length} cm × ${s.pieces || 1} szt.`).join(', ') || '142 cm × 1 szt.';
+      const rows = getEffectiveRows('ciecie', state);
+      const lines = rows.map((r, i) => {
+        const cls = DATA.profileClasses[r.profileClass] || DATA.profileClasses.std;
+        const modelTxt = r.modelLabel ? ` [${r.modelLabel}]` : '';
+        return `   #${i + 1}: ${formatCiecieRowText(r)} × ${r.pieces} szt. · ${cls.shortName}${modelTxt}`;
+      });
       return [
         productCtx ? `Produkt: ${productCtx.sku} (${productCtx.name})` : null,
-        `1) Długość odcinków: ${segTxt} · ${cls.shortName} · kąt ${state.angle || '90'}° (+ klosz razem)`,
-        `2) Wyjście przewodu: dotyczy cięcia profilu (bez lutowania)`,
-        `3) Czy odsyłać odpady: ${wasteLbl}`,
+        `1) Specyfikacja cięcia profilu z kloszem (${rows.length}):`,
+        ...(lines.length ? lines : [`   142 cm / cięcie 90° / zostaw × 1 szt.`]),
         state.notes.trim() ? `Dodatkowe uwagi: ${state.notes.trim()}` : null,
-        `Indeksy usługowe: ${skuSummary} → ${est.label} brutto (${est.netLabel} netto)`,
+        `Indeksy usługowe: ${skuSummary || 'brak'} → ${est.label} brutto (${est.netLabel} netto)`,
         `Warunki: wyłącznie przedpłata, brak zwrotu (art. 38 pkt 3), czas realizacji ${est.leadTime}.`
       ].filter(Boolean).join('\n');
     }
 
     if (mode === 'montaz') {
-      const segTxt = state.segments.filter((s) => s.length).map((s) => `${s.length} cm × ${s.pieces || 1} szt.`).join(', ') || '142 cm × 1 szt.';
-      const exitMap = { lewa: 'lewa zaślepka', prawa: 'prawa zaślepka', spod: 'otwór od spodu profilu', dwustronne: 'dwustronne (oba końce)' };
+      const rows = getEffectiveRows('montaz', state);
+      const lines = rows.map((r, i) => {
+        const modelTxt = r.modelLabel ? ` [${r.modelLabel}]` : '';
+        const extra3 = Number(r.stripRows) === 3
+          ? ` | WYCENA 3×LED: szerokość ${r.stripWidth3 || '8 mm'}, rodzaj ${r.stripType3 || 'MONO'}${r.stripModel3 ? `, taśmy/profil: ${r.stripModel3}` : ''}`
+          : '';
+        return `   #${i + 1}: ${formatMontazRowText(r)} × ${r.pieces} szt.${modelTxt}${extra3}`;
+      });
       return [
         productCtx ? `Produkt: ${productCtx.sku} (${productCtx.name})` : null,
-        `1) Długość gotowej oprawy: ${segTxt} · ${state.stripRows === 2 ? '2 taśmy równolegle (profil szeroki)' : '1 taśma w profilu'}`,
-        `2) Wyjście przewodu: ${exitMap[state.wireExit || 'lewa']} · długość wyprowadzenia ${state.wireTierCm || 15} cm`,
-        `3) Czy odsyłać odpady: ${wasteLbl}`,
+        `1) Specyfikacja opraw LED (${rows.length}):`,
+        ...(lines.length ? lines : [`   142 cm / 1 taśma / wyjście: lewa / zostaw × 1 szt.`]),
         state.notes.trim() ? `Dodatkowe uwagi: ${state.notes.trim()}` : null,
-        `Indeksy usługowe: ${skuSummary} → ${est.label} brutto (${est.netLabel} netto)`,
+        skuSummary
+          ? `Indeksy usługowe: ${skuSummary} → ${est.label} brutto (${est.netLabel})${est.hasQuoteRows ? ' + pozycje 3×LED do wyceny' : ''}`
+          : `Status: wycena indywidualna (3 taśmy LED w profilu — sprawdzenie szerokości komory i chłodzenia).`,
         `Warunki: wyłącznie przedpłata, brak zwrotu (art. 38 pkt 3), czas realizacji ${est.leadTime}.`
       ].filter(Boolean).join('\n');
     }
@@ -2146,44 +2625,169 @@
     const onClose = opts.onClose || null;
     const svc = DATA.services.find((s) => s.id === mode) || DATA.services[0];
     const elec = detectStripElectrical();
+    const isMultiRowMode = mode === 'ciecie' || mode === 'montaz' || mode === 'lutowanie';
+    const storageKey = getConfigStorageKey(mode);
+    const stored = savedConfigs[storageKey] || null;
+    const restoredItems = Array.isArray(stored?.savedItems)
+      ? stored.savedItems.map((it) => ({ ...it }))
+      : [];
+
+    const detectedWidth3 = isVariantStrip ? '4 mm' : (isStripProduct ? '8 mm' : '8 mm');
+    const defaultDraftLen = restoredItems.length > 0
+      ? ''
+      : (mode === 'ciecie' ? '142' : (mode === 'montaz' ? (isProfileProduct ? '142' : '150') : '150'));
 
     const state = {
-      stripType: opts.initialStripType || elec.stripType || 'mono',
+      stripType: opts.initialStripType || stored?.stripType || elec.stripType || 'mono',
       stripTech: elec.stripTech || 'smd',
       isIP: false,
-      connPattern: opts.initialPattern || 'single',
-      wireTierCm: 15,
+      connPattern: opts.initialPattern || stored?.connPattern || 'single',
+      wireTierCm: Number(stored?.wireTierCm) || 15,
       units: 1,
       lengthCm: '150',
+      draftLength: defaultDraftLen,
+      draftPieces: '1',
+      draftError: '',
+      savedItems: restoredItems,
       wireColor: 'bialy',
       wireMeters: 1,
-      profileClass: elec.profileClass || 'std',
-      angle: '90',
-      wasteOption: 'nie',
-      segments: [{ length: mode === 'ciecie' ? '142' : '150', pieces: '1' }],
-      wireExit: 'lewa',
-      stripRows: elec.profileClass === 'arch' ? 2 : 1,
-      bundleCut: false,
-      bundleSolder: false,
-      accMode: 'dc',
-      dcQty: 1,
-      dcKind: 'wtyk',
-      dcWireCm: 15,
-      pairQty: 1,
-      pairType: opts.initialStripType || elec.stripType || 'mono',
-      digitalRemote: 'c6',
-      digitalLenM: '5',
-      customPln: 50,
+      profileClass: isProfileProduct ? (elec.profileClass || 'arch') : (stored?.profileClass || elec.profileClass || 'std'),
+      angle: stored?.angle === '45' ? '45' : '90',
+      wasteOption: stored?.wasteOption === 'tak' ? 'tak' : 'nie',
+      wireExit: stored?.wireExit || 'lewa',
+      stripRows: [1, 2, 3].includes(Number(stored?.stripRows)) ? Number(stored.stripRows) : 1,
+      stripWidth3: stored?.stripWidth3 || detectedWidth3,
+      stripType3: stored?.stripType3 || (elec.stripType || 'mono').toUpperCase(),
+      stripModel3: stored?.stripModel3 !== undefined ? stored.stripModel3 : (isStripProduct && productCtx ? productCtx.sku : ''),
+      bundleCut: !!stored?.bundleCut,
+      bundleSolder: !!stored?.bundleSolder,
+      accMode: stored?.accMode || 'dc',
+      dcQty: Number(stored?.dcQty) || 1,
+      dcKind: stored?.dcKind || 'wtyk',
+      dcWireCm: Number(stored?.dcWireCm) || 15,
+      pairQty: Number(stored?.pairQty) || 1,
+      pairType: opts.initialStripType || stored?.pairType || elec.stripType || 'mono',
+      digitalRemote: stored?.digitalRemote || 'c6',
+      digitalLenM: stored?.digitalLenM || '5',
+      customPln: Number(stored?.customPln) || 50,
       lakierTier: 'ip54',
-      lakierLenM: '5',
-      lakierQty: 1,
-      koszMode: 'sleeveSealed',
-      koszWidth: '8',
-      koszLenM: '5',
-      koszQty: 1,
-      notes: '',
+      lakierLenM: stored?.lakierLenM || '5',
+      lakierQty: Number(stored?.lakierQty) || 1,
+      koszMode: stored?.koszMode || 'sleeveSealed',
+      koszWidth: stored?.koszWidth || '8',
+      koszLenM: stored?.koszLenM || '5',
+      koszQty: Number(stored?.koszQty) || 1,
+      notes: stored?.notes || '',
       savedMsg: ''
     };
+
+    const persistState = () => {
+      savedConfigs[getConfigStorageKey(mode)] = {
+        stripType: state.stripType,
+        connPattern: state.connPattern,
+        wireTierCm: state.wireTierCm,
+        profileClass: state.profileClass,
+        angle: state.angle,
+        wasteOption: state.wasteOption,
+        wireExit: state.wireExit,
+        stripRows: state.stripRows,
+        stripWidth3: state.stripWidth3,
+        stripType3: state.stripType3,
+        stripModel3: state.stripModel3,
+        bundleCut: state.bundleCut,
+        bundleSolder: state.bundleSolder,
+        accMode: state.accMode,
+        dcQty: state.dcQty,
+        dcKind: state.dcKind,
+        dcWireCm: state.dcWireCm,
+        pairQty: state.pairQty,
+        pairType: state.pairType,
+        digitalRemote: state.digitalRemote,
+        digitalLenM: state.digitalLenM,
+        customPln: state.customPln,
+        lakierLenM: state.lakierLenM,
+        lakierQty: state.lakierQty,
+        koszMode: state.koszMode,
+        koszWidth: state.koszWidth,
+        koszLenM: state.koszLenM,
+        koszQty: state.koszQty,
+        notes: state.notes,
+        savedItems: state.savedItems.map((it) => ({ ...it }))
+      };
+      saveSavedConfigs();
+    };
+
+    const lenBounds = mode === 'ciecie' ? [5, 300] : (mode === 'montaz' ? [10, 300] : [5, 1000]);
+
+    function commitDraftToSaved(requireDraft = false) {
+      if (!isMultiRowMode) return true;
+      const rawLen = String(state.draftLength ?? '').trim();
+      if (!rawLen) {
+        if (requireDraft) {
+          state.draftError = `Wpisz długość od ${lenBounds[0]} do ${lenBounds[1]} cm.`;
+          return false;
+        }
+        state.draftError = '';
+        return true;
+      }
+      if (!isValidNumberRange(rawLen, lenBounds[0], lenBounds[1])) {
+        state.draftError = `Podaj poprawną długość od ${lenBounds[0]} do ${lenBounds[1]} cm.`;
+        return false;
+      }
+      const row = buildDraftRow(mode, state);
+      if (!row) return false;
+      row.id = `sv-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      delete row.isDraft;
+      state.savedItems.push(row);
+      state.draftLength = '';
+      state.draftPieces = '1';
+      state.draftError = '';
+      persistState();
+      return true;
+    }
+
+    function renderSavedItemsHtml() {
+      if (!isMultiRowMode || !state.savedItems.length) return '';
+      const snap = getCurrentModelSnap(mode, state);
+      const listLabel = mode === 'montaz' ? 'Zapisane oprawy' : 'Zapisane odcinki';
+      return `
+        <div class="psv2-saved-list" aria-label="${listLabel}">
+          <div class="psv2-saved-list__head">
+            <span class="psv2-saved-list__title">${listLabel} <b>(${state.savedItems.length})</b></span>
+            <button type="button" class="psv2-saved-list__clear" data-saved-clear>Wyczyść listę</button>
+          </div>
+          <div class="psv2-saved-list__rows">
+            ${state.savedItems.map((item, idx) => {
+              const pInfo = priceSingleRow(mode, item);
+              const specLine = formatSavedRowText(mode, item);
+              const subModel = item.modelLabel || snap.short;
+              const extraModel3 = mode === 'montaz' && Number(item.stripRows) === 3 && item.stripModel3
+                ? ` · ${item.stripModel3}`
+                : '';
+              return `
+                <div class="psv2-saved-chip${item.inCart ? ' is-in-cart' : ''}${pInfo.isQuote ? ' is-quote' : ''}" data-saved-idx="${idx}">
+                  <div class="psv2-saved-chip__main">
+                    <strong class="psv2-saved-chip__spec">${esc(specLine)}</strong>
+                    <div class="psv2-saved-chip__meta">
+                      ${subModel ? `<span class="psv2-saved-chip__model">${esc(subModel)}${esc(extraModel3)}</span>` : ''}
+                      ${item.inCart ? '<span class="psv2-saved-chip__ok">✓ w koszyku</span>' : ''}
+                      ${pInfo.isQuote ? '<span class="psv2-saved-chip__qtag">wycena indyw.</span>' : ''}
+                    </div>
+                  </div>
+                  <div class="psv2-saved-chip__ctrl">
+                    <div class="psv2-saved-step" aria-label="Liczba sztuk">
+                      <button type="button" data-saved-step="${idx}" data-delta="-1" aria-label="Zmniejsz ilość">−</button>
+                      <span>${item.pieces} szt.</span>
+                      <button type="button" data-saved-step="${idx}" data-delta="1" aria-label="Zwiększ ilość">+</button>
+                    </div>
+                    <strong class="psv2-saved-chip__price">${pInfo.isQuote ? 'wycena' : pln(pInfo.cost)}</strong>
+                    <button type="button" class="psv2-saved-chip__rm" data-saved-rm="${idx}" aria-label="Usuń zapisany wpis" title="Usuń">×</button>
+                  </div>
+                </div>`;
+            }).join('')}
+          </div>
+        </div>`;
+    }
 
     const titleMap = {
       lutowanie: 'Lutowanie taśmy LED',
@@ -2197,7 +2801,7 @@
     const helpMap = {
       lutowanie: [
         'Lutowanie taśmy LED',
-        'Przewód 15 cm i test świecenia w cenie. Dłuższe przewody (50–300 cm) dobieramy przekrojem 0,5–1,0 mm² pod moc taśmy.'
+        'Przewód 15 cm i test świecenia w cenie. Kliknij „+ Odcinek”, aby zapamiętać kilka różnych długości i sposobów łączenia.'
       ],
       lakierowanie: [
         'Lakierowanie IP54',
@@ -2209,11 +2813,11 @@
       ],
       ciecie: [
         'Docinanie profilu z kloszem',
-        'Profile ≤ 30 mm: 9 zł (90°) / 15 zł (45°). Profile > 30 mm: 19 zł (90°) / 29 zł (45°). Klosz cięty razem z profilem.'
+        'Profile ≤ 30 mm: 9 zł (90°) / 15 zł (45°). Profile > 30 mm: 19 zł (90°) / 29 zł (45°). Każdy dodany odcinek zapamiętuje model, długość, kąt i decyzję o odpadzie.'
       ],
       montaz: [
-        'Montaż gotowej oprawy (25 zł / mb)',
-        'Odtłuszczenie profilu, wklejenie taśmy, otwór na przewód, klosz, zaślepki i test świecenia (min. 25 zł, realizacja +2–4 dni robocze).'
+        'Montaż gotowej oprawy',
+        '1 taśma: 25 zł/mb · 2 taśmy: 50 zł/mb (min. 25 zł, realizacja +2–4 dni rob.). Wklejenie 3 taśm LED wyceniamy indywidualnie po szerokości i rodzaju taśm.'
       ],
       akcesoria: [
         'Wtyk DC, parowanie i wycena',
@@ -2223,6 +2827,7 @@
 
     function render() {
       const est = calcEstimate(mode, state);
+      const pendingEst = isMultiRowMode ? calcEstimate(mode, state, { onlyPending: true }) : est;
       const rate = DATA.solderRates[state.stripType] || DATA.solderRates.mono;
       const isMulti = state.stripType === 'rgb' || state.stripType === 'rgbw';
       const [helpT, helpP] = mode === 'akcesoria' && state.accMode === 'pair' && state.pairType === 'digital'
@@ -2278,22 +2883,26 @@
             </div>
           </div>` : ''}
 
-          <div class="psv2-compact-inputs">
-            <div class="psv2-field">
-              <label>Długość (cm)</label>
-              <input type="number" min="5" max="1000" step="1" data-ps-f="lengthCm" value="${esc(state.lengthCm)}" placeholder="150">
+          <div class="psv2-form-grid">
+            <div class="psv2-seg-row is-first">
+              <div class="psv2-field">
+                <label>Długość odcinka (cm)</label>
+                <input type="number" min="5" max="1000" step="1" inputmode="numeric" data-ps-draft="length" value="${esc(state.draftLength)}" placeholder="${state.savedItems.length ? 'np. 220' : '150'}"${state.draftError ? ' aria-invalid="true"' : ''}>
+              </div>
+              <div class="psv2-field">
+                <label>Szt.</label>
+                <input type="number" min="1" max="99" step="1" inputmode="numeric" data-ps-draft="pieces" value="${esc(state.draftPieces)}">
+              </div>
+              <button type="button" class="psv2-add-seg-btn" data-seg-add>+ Odcinek</button>
             </div>
-            <div class="psv2-field">
-              <label>Szt.</label>
-              <input type="number" min="1" max="99" step="1" data-ps-f="units" value="${esc(state.units)}">
-            </div>
-            <div class="psv2-field">
-              <label>Uwagi</label>
-              <input type="text" data-ps-f="notes" value="${esc(state.notes)}" placeholder="np. przewód z lewej">
-            </div>
+            ${state.draftError ? `<p class="psv2-field-err" role="status" aria-live="polite">${esc(state.draftError)}</p>` : ''}
           </div>
-          ${Number(state.lengthCm) > 500 && state.connPattern === 'single' ? `
+          ${renderSavedItemsHtml()}
+          ${Number(state.draftLength) > 500 && state.connPattern === 'single' ? `
             <div class="psv2-inline-checks"><span class="psv2-smart-tip">Powyżej 5 m zalecane zasilanie z obu końców — <button type="button" data-ps-set="connPattern" data-ps-val="double">przełącz</button></span></div>` : ''}
+          <div class="psv2-field" style="margin-top:6px;">
+            <input type="text" data-ps-f="notes" value="${esc(state.notes)}" placeholder="Uwagi (opcjonalnie, np. przewód z lewej)">
+          </div>
         `;
       } else if (mode === 'lakierowanie') {
         bodyFields = `
@@ -2390,24 +2999,7 @@
             </div>
           </div>`}
 
-          <div class="psv2-form-grid">
-            ${state.segments.map((seg, i) => `
-              <div class="psv2-seg-row${i === 0 ? ' is-first' : ''}" data-seg-idx="${i}">
-                <div class="psv2-field">
-                  ${i === 0 ? '<label>Długość (cm)</label>' : ''}
-                  <input type="number" min="5" max="300" step="1" data-seg-k="length" value="${esc(seg.length)}" placeholder="142">
-                </div>
-                <div class="psv2-field">
-                  ${i === 0 ? '<label>Szt.</label>' : ''}
-                  <input type="number" min="1" max="99" step="1" data-seg-k="pieces" value="${esc(seg.pieces)}">
-                </div>
-                ${i === 0
-                  ? '<button type="button" class="psv2-add-seg-btn" data-seg-add>+ Odcinek</button>'
-                  : `<button type="button" class="psv2-seg-rm" data-seg-rm="${i}" aria-label="Usuń odcinek">×</button>`}
-              </div>`).join('')}
-          </div>
-
-          <div class="psv2-ctrl-block" style="margin-top:8px;">
+          <div class="psv2-ctrl-block">
             <span class="psv2-ctrl-lbl">Odpady po cięciu</span>
             <div class="psv2-pill-grid is-2">
               <button type="button" class="psv2-choice-pill${state.wasteOption !== 'tak' ? ' is-active' : ''}" data-ps-set="wasteOption" data-ps-val="nie">
@@ -2418,7 +3010,24 @@
               </button>
             </div>
           </div>
-          <div class="psv2-field">
+
+          <div class="psv2-form-grid">
+            <div class="psv2-seg-row is-first">
+              <div class="psv2-field">
+                <label>Długość (cm)</label>
+                <input type="number" min="5" max="300" step="1" inputmode="numeric" data-ps-draft="length" value="${esc(state.draftLength)}" placeholder="${state.savedItems.length ? 'np. 85' : '142'}"${state.draftError ? ' aria-invalid="true"' : ''}>
+              </div>
+              <div class="psv2-field">
+                <label>Szt.</label>
+                <input type="number" min="1" max="99" step="1" inputmode="numeric" data-ps-draft="pieces" value="${esc(state.draftPieces)}">
+              </div>
+              <button type="button" class="psv2-add-seg-btn" data-seg-add>+ Odcinek</button>
+            </div>
+            ${state.draftError ? `<p class="psv2-field-err" role="status" aria-live="polite">${esc(state.draftError)}</p>` : ''}
+          </div>
+          ${renderSavedItemsHtml()}
+
+          <div class="psv2-field" style="margin-top:6px;">
             <input type="text" data-ps-f="notes" value="${esc(state.notes)}" placeholder="Uwagi (opcjonalnie)">
           </div>
         `;
@@ -2429,26 +3038,60 @@
           { id: 'spod', label: 'Od spodu' },
           { id: 'dwustronne', label: 'Oba końce' }
         ];
-        const cutPrice = state.profileClass === 'arch' || state.stripRows === 2 ? 19 : 9;
+        const rowsN = [1, 2, 3].includes(Number(state.stripRows)) ? Number(state.stripRows) : 1;
+        const isThree = rowsN === 3;
+        const cutPrice = state.profileClass === 'arch' || rowsN >= 2 ? 19 : 9;
+        const solderUnit = rate.price * (rowsN === 2 ? 2 : 1);
+        const widths3 = ['4 mm', '5 mm', '8 mm', '10 mm', '12 mm', 'Mieszane'];
+        const types3 = ['MONO', 'CCT', 'RGB', 'RGBW', 'Mieszane'];
+
         bodyFields = `
-          <div class="psv2-form-grid">
-            ${state.segments.map((seg, i) => `
-              <div class="psv2-seg-row${i === 0 ? ' is-first' : ''}" data-seg-idx="${i}">
-                <div class="psv2-field">
-                  ${i === 0 ? '<label>Długość oprawy (cm)</label>' : ''}
-                  <input type="number" min="10" max="300" step="1" data-seg-k="length" value="${esc(seg.length)}" placeholder="142">
-                </div>
-                <div class="psv2-field">
-                  ${i === 0 ? '<label>Szt.</label>' : ''}
-                  <input type="number" min="1" max="99" step="1" data-seg-k="pieces" value="${esc(seg.pieces)}">
-                </div>
-                ${i === 0
-                  ? '<button type="button" class="psv2-add-seg-btn" data-seg-add>+ Oprawa</button>'
-                  : `<button type="button" class="psv2-seg-rm" data-seg-rm="${i}" aria-label="Usuń oprawę">×</button>`}
-              </div>`).join('')}
+          <div class="psv2-ctrl-block">
+            <span class="psv2-ctrl-lbl">Liczba taśm LED w profilu</span>
+            <div class="psv2-pill-grid is-3-tight">
+              <button type="button" class="psv2-choice-pill${rowsN === 1 ? ' is-active' : ''}" data-ps-set="stripRows" data-ps-val="1">
+                <strong>1 taśma</strong><small>25 zł / mb</small>
+              </button>
+              <button type="button" class="psv2-choice-pill${rowsN === 2 ? ' is-active' : ''}" data-ps-set="stripRows" data-ps-val="2">
+                <strong>2 taśmy</strong><small>50 zł / mb</small>
+              </button>
+              <button type="button" class="psv2-choice-pill${isThree ? ' is-active is-quote-pill' : ''}" data-ps-set="stripRows" data-ps-val="3">
+                <strong>3 taśmy LED</strong><small>wycena indyw.</small>
+              </button>
+            </div>
           </div>
 
-          <div class="psv2-ctrl-block" style="margin-top:8px;">
+          ${isThree ? `
+          <div class="psv2-mount-3quote">
+            <div class="psv2-mount-3quote__head">
+              <strong>Wklejenie 3 taśm LED — wycena indywidualna</strong>
+              <span>Dobieramy profil pod szerokość taśm i odprowadzanie ciepła.</span>
+            </div>
+            <div class="psv2-ctrl-block">
+              <span class="psv2-ctrl-lbl">Szerokość taśm</span>
+              <div class="psv2-pill-grid is-6-compact">
+                ${widths3.map((w) => `
+                  <button type="button" class="psv2-choice-pill${state.stripWidth3 === w ? ' is-active' : ''}" data-ps-set="stripWidth3" data-ps-val="${esc(w)}">
+                    <strong>${esc(w)}</strong>
+                  </button>`).join('')}
+              </div>
+            </div>
+            <div class="psv2-ctrl-block">
+              <span class="psv2-ctrl-lbl">Rodzaj taśm</span>
+              <div class="psv2-pill-grid is-5">
+                ${types3.map((t) => `
+                  <button type="button" class="psv2-choice-pill${state.stripType3 === t ? ' is-active' : ''}" data-ps-set="stripType3" data-ps-val="${esc(t)}">
+                    <strong>${esc(t)}</strong>
+                  </button>`).join('')}
+              </div>
+            </div>
+            <div class="psv2-field">
+              <label>Model taśmy / moc / profil</label>
+              <input type="text" data-ps-f="stripModel3" value="${esc(state.stripModel3)}" placeholder="np. 3× DELUX 10W/m 24V, profil RAM-TEK-50">
+            </div>
+          </div>` : ''}
+
+          <div class="psv2-ctrl-block">
             <span class="psv2-ctrl-lbl">Wyjście przewodu</span>
             <div class="psv2-pill-grid is-4-tight">
               ${exits.map((ex) => `
@@ -2460,22 +3103,36 @@
 
           <div class="psv2-ctrl-block">
             <span class="psv2-ctrl-lbl">Opcje dodatkowe</span>
-            <div class="psv2-pill-grid is-4-tight">
-              <button type="button" class="psv2-choice-pill is-toggle${state.stripRows === 2 ? ' is-active' : ''}" data-ps-set="stripRows" data-ps-val="${state.stripRows === 2 ? 1 : 2}">
-                <strong>2 taśmy</strong><small>${state.stripRows === 2 ? 'wybrane' : 'w profilu'}</small>
-              </button>
+            <div class="psv2-pill-grid is-3-tight">
               <button type="button" class="psv2-choice-pill is-toggle${state.bundleCut ? ' is-active' : ''}" data-ps-toggle="bundleCut">
-                <strong>+ Cięcie 90°</strong><small>+${cutPrice} zł</small>
+                <strong>+ Cięcie 90°</strong><small>${isThree ? 'do wyceny' : `+${cutPrice} zł`}</small>
               </button>
               <button type="button" class="psv2-choice-pill is-toggle${state.bundleSolder ? ' is-active' : ''}" data-ps-toggle="bundleSolder">
-                <strong>+ Lutowanie</strong><small>+${rate.price} zł</small>
+                <strong>+ Lutowanie</strong><small>${isThree ? 'do wyceny' : `+${solderUnit} zł`}</small>
               </button>
               <button type="button" class="psv2-choice-pill is-toggle${state.wasteOption === 'tak' ? ' is-active' : ''}" data-ps-set="wasteOption" data-ps-val="${state.wasteOption === 'tak' ? 'nie' : 'tak'}">
                 <strong>Odpady</strong><small>${state.wasteOption === 'tak' ? 'odeślij' : 'zostaw'}</small>
               </button>
             </div>
           </div>
-          <div class="psv2-field">
+
+          <div class="psv2-form-grid">
+            <div class="psv2-seg-row is-first">
+              <div class="psv2-field">
+                <label>Długość oprawy (cm)</label>
+                <input type="number" min="10" max="300" step="1" inputmode="numeric" data-ps-draft="length" value="${esc(state.draftLength)}" placeholder="${state.savedItems.length ? 'np. 180' : '142'}"${state.draftError ? ' aria-invalid="true"' : ''}>
+              </div>
+              <div class="psv2-field">
+                <label>Szt.</label>
+                <input type="number" min="1" max="99" step="1" inputmode="numeric" data-ps-draft="pieces" value="${esc(state.draftPieces)}">
+              </div>
+              <button type="button" class="psv2-add-seg-btn" data-seg-add>+ Oprawa</button>
+            </div>
+            ${state.draftError ? `<p class="psv2-field-err" role="status" aria-live="polite">${esc(state.draftError)}</p>` : ''}
+          </div>
+          ${renderSavedItemsHtml()}
+
+          <div class="psv2-field" style="margin-top:6px;">
             <input type="text" data-ps-f="notes" value="${esc(state.notes)}" placeholder="Uwagi (opcjonalnie)">
           </div>
         `;
@@ -2590,6 +3247,8 @@
       const showStageHere = showBlueprint;
       const liveSummary = getLiveStageSummary(mode, state, elec);
       const shortLead = (est.leadTime || '+1–2 dni robocze').replace(' robocze', ' dni rob.').replace(' dni dni rob.', ' dni rob.');
+      const hasPartialNew = isMultiRowMode && state.savedItems.some((x) => x.inCart) && pendingEst.cartLineItems.length > 0 && pendingEst.cost < est.cost;
+      const addBtnLabel = hasPartialNew ? `Dodaj nowe (+${pln(pendingEst.cost)})` : 'Dodaj do koszyka';
 
       container.innerHTML = `
         ${showHead ? `
@@ -2613,7 +3272,7 @@
             <div class="psv2-ip-cost">
               <div class="psv2-cost-line">
                 <strong class="psv2-cost-bar__val">${esc(est.label)}</strong>
-                <span class="psv2-cost-net">${esc(est.isQuoteOnly ? est.netLabel : `${est.netLabel} netto`)}</span>
+                <span class="psv2-cost-net">${esc(est.isQuoteOnly || est.hasQuoteRows ? est.netLabel : `${est.netLabel} netto`)}</span>
               </div>
               <div class="psv2-cost-bar__sub">
                 <span class="psv2-cost-chip">${esc(shortLead)}</span>
@@ -2622,11 +3281,11 @@
               </div>
             </div>
             <div class="psv2-ip-actions">
-              ${est.cartLineItems.length ? `
-                <button type="button" class="psv2-btn-outline" data-ps-save-note title="Zapisz samą specyfikację bez dodawania do koszyka">${ICONS.note}<span>Zapisz opis</span></button>
-                <button type="button" class="psv2-btn-primary" data-ps-add-service>${ICONS.cart}<span>Dodaj do koszyka</span></button>
-              ` : `
+              ${est.isQuoteOnly ? `
                 <button type="button" class="psv2-btn-primary" data-ps-save-note>${ICONS.note}<span>Zapisz do wyceny</span></button>
+              ` : `
+                <button type="button" class="psv2-btn-outline" data-ps-save-note title="Zapisz samą specyfikację bez dodawania do koszyka">${ICONS.note}<span>Zapisz opis</span></button>
+                <button type="button" class="psv2-btn-primary" data-ps-add-service${!est.cartLineItems.length ? ' disabled' : ''}>${ICONS.cart}<span>${esc(addBtnLabel)}</span></button>
               `}
             </div>
           </div>
@@ -2650,6 +3309,7 @@
           const raw = setBtn.dataset.psVal;
           state[k] = (k === 'wireTierCm' || k === 'stripRows' || k === 'dcWireCm') ? Number(raw) : raw;
           state.savedMsg = '';
+          persistState();
           render();
           return;
         }
@@ -2660,6 +3320,7 @@
           if (which === 'pair') state.pairQty = Number(state.pairQty) > 0 ? 0 : 1;
           if (which === 'custom') state.customPln = Number(state.customPln) > 0 ? 0 : 50;
           state.savedMsg = '';
+          persistState();
           render();
           return;
         }
@@ -2668,6 +3329,7 @@
           const k = togBtn.dataset.psToggle;
           state[k] = !state[k];
           state.savedMsg = '';
+          persistState();
           render();
           return;
         }
@@ -2677,45 +3339,116 @@
           const delta = Number(stepField.dataset.psDelta) || 0;
           state[k] = Math.max(0, Math.min(99, (Number(state[k]) || 0) + delta));
           state.savedMsg = '';
+          persistState();
           render();
           return;
         }
         if (e.target.closest('[data-seg-add]')) {
-          state.segments.push({ length: '', pieces: '1' });
+          const ok = commitDraftToSaved(true);
+          state.savedMsg = ok ? '' : state.savedMsg;
+          render();
+          const lenInp = $('[data-ps-draft="length"]', container);
+          if (lenInp) lenInp.focus({ preventScroll: true });
+          return;
+        }
+        const savedStep = e.target.closest('[data-saved-step]');
+        if (savedStep) {
+          const idx = Number(savedStep.dataset.savedStep);
+          const delta = Number(savedStep.dataset.delta) || 0;
+          if (state.savedItems[idx]) {
+            const nextPcs = Math.max(1, Math.min(99, (Number(state.savedItems[idx].pieces) || 1) + delta));
+            if (nextPcs !== state.savedItems[idx].pieces) {
+              state.savedItems[idx].pieces = nextPcs;
+              state.savedItems[idx].inCart = false;
+              state.savedMsg = '';
+              persistState();
+              render();
+            }
+          }
+          return;
+        }
+        const savedRm = e.target.closest('[data-saved-rm]');
+        if (savedRm) {
+          const idx = Number(savedRm.dataset.savedRm);
+          state.savedItems.splice(idx, 1);
+          if (!state.savedItems.length && !state.draftLength) {
+            state.draftLength = mode === 'ciecie' ? '142' : (mode === 'montaz' ? (isProfileProduct ? '142' : '150') : '150');
+          }
           state.savedMsg = '';
+          persistState();
           render();
           return;
         }
-        const rmBtn = e.target.closest('[data-seg-rm]');
-        if (rmBtn && state.segments.length > 1) {
-          state.segments.splice(Number(rmBtn.dataset.segRm), 1);
+        if (e.target.closest('[data-saved-clear]')) {
+          state.savedItems = [];
+          state.draftLength = mode === 'ciecie' ? '142' : (mode === 'montaz' ? (isProfileProduct ? '142' : '150') : '150');
+          state.draftPieces = '1';
+          state.draftError = '';
           state.savedMsg = '';
+          persistState();
           render();
           return;
         }
         if (e.target.closest('[data-ps-add-service]')) {
-          const curEst = calcEstimate(mode, state);
-          if (!curEst.cartLineItems.length) return;
-          addCartBatch(curEst.cartLineItems, titleMap[mode]);
-          const noteText = buildStructuredNote(mode, state, curEst, elec);
-          const noteObj = { key: `${productCtx?.sku || 'ogolne'}:${mode}`, title: titleMap[mode], estimateLabel: curEst.label, text: noteText };
+          if (isMultiRowMode) {
+            const rawLen = String(state.draftLength ?? '').trim();
+            if (rawLen && !commitDraftToSaved(true)) {
+              render();
+              $('[data-ps-draft="length"]', container)?.focus({ preventScroll: true });
+              return;
+            }
+          }
+          const pendEst = isMultiRowMode ? calcEstimate(mode, state, { onlyPending: true }) : calcEstimate(mode, state);
+          const fullEst = calcEstimate(mode, state);
+          const toAdd = pendEst.cartLineItems.length ? pendEst.cartLineItems : fullEst.cartLineItems;
+          if (!toAdd.length) {
+            state.draftError = `Wpisz długość od ${lenBounds[0]} do ${lenBounds[1]} cm.`;
+            render();
+            $('[data-ps-draft="length"]', container)?.focus({ preventScroll: true });
+            return;
+          }
+          addCartBatch(toAdd, titleMap[mode]);
+          if (isMultiRowMode) {
+            state.savedItems.forEach((it) => {
+              const pInfo = priceSingleRow(mode, it);
+              if (!pInfo.isQuote) {
+                it.inCart = true;
+                it.cartSkus = pInfo.skus;
+              }
+            });
+          }
+          persistState();
+          const noteText = buildStructuredNote(mode, state, fullEst, elec);
+          const noteObj = { key: `${productCtx?.sku || 'ogolne'}:${mode}`, title: titleMap[mode], estimateLabel: fullEst.label, text: noteText };
           const idx = notes.findIndex((x) => x.key === noteObj.key);
           if (idx >= 0) notes[idx] = noteObj; else notes.push(noteObj);
           saveNotes();
-          state.savedMsg = `Dodano usługę do koszyka (${curEst.label})`;
+          const addedSum = toAdd.reduce((s, it) => s + Number(it.price || 0) * Number(it.qty || 0), 0);
+          state.savedMsg = `Dodano do koszyka (${pln(addedSum)})${fullEst.hasQuoteRows ? ' + pozycje 3×LED zapisane do wyceny' : ''}`;
           render();
           return;
         }
         if (e.target.closest('[data-ps-save-note]')) {
-          const curEst = calcEstimate(mode, state);
-          const noteText = buildStructuredNote(mode, state, curEst, elec);
-          const noteObj = { key: `${productCtx?.sku || 'ogolne'}:${mode}`, title: titleMap[mode], estimateLabel: curEst.label, text: noteText };
+          if (isMultiRowMode) {
+            const rawLen = String(state.draftLength ?? '').trim();
+            if (rawLen && !commitDraftToSaved(true)) {
+              render();
+              $('[data-ps-draft="length"]', container)?.focus({ preventScroll: true });
+              return;
+            }
+          }
+          persistState();
+          const fullEst = calcEstimate(mode, state);
+          const noteText = buildStructuredNote(mode, state, fullEst, elec);
+          const noteObj = { key: `${productCtx?.sku || 'ogolne'}:${mode}`, title: titleMap[mode], estimateLabel: fullEst.label, text: noteText };
           const idx = notes.findIndex((x) => x.key === noteObj.key);
           if (idx >= 0) notes[idx] = noteObj; else notes.push(noteObj);
           saveNotes();
-          state.savedMsg = `Zapisano opis w uwagach (${curEst.label})`;
+          state.savedMsg = fullEst.isQuoteOnly
+            ? `Zapisano zapytanie do wyceny (${fullEst.netLabel})`
+            : `Zapisano opis w uwagach (${fullEst.label})`;
           render();
-          showToast(`<strong>Zapisano w uwagach:</strong> ${esc(titleMap[mode])} (${esc(curEst.label)})`);
+          showToast(`<strong>Zapisano w uwagach:</strong> ${esc(titleMap[mode])} (${esc(fullEst.label)})`);
         }
       };
 
@@ -2724,45 +3457,78 @@
         if ('psWasteCheck' in inp.dataset) {
           state.wasteOption = inp.checked ? 'tak' : 'nie';
           state.savedMsg = '';
+          persistState();
           updateEstimateOnly();
           return;
         }
         if ('psRowsCheck' in inp.dataset) {
           state.stripRows = inp.checked ? 2 : 1;
           state.savedMsg = '';
+          persistState();
           render();
+          return;
+        }
+        if (inp.dataset.psDraft) {
+          const dk = inp.dataset.psDraft;
+          const prevOver500 = Number(state.draftLength) > 500;
+          if (dk === 'length') {
+            state.draftLength = inp.value;
+            const raw = String(inp.value || '').trim();
+            if (!raw || isValidNumberRange(raw, lenBounds[0], lenBounds[1])) {
+              state.draftError = '';
+              inp.removeAttribute('aria-invalid');
+              const errEl = $('.psv2-field-err', container);
+              if (errEl) errEl.remove();
+            }
+          } else if (dk === 'pieces') {
+            state.draftPieces = inp.value;
+          }
+          state.savedMsg = '';
+          if (mode === 'lutowanie' && dk === 'length' && (Number(state.draftLength) > 500) !== prevOver500) {
+            render();
+            const again = $('[data-ps-draft="length"]', container);
+            if (again) { again.focus({ preventScroll: true }); again.selectionStart = again.selectionEnd = again.value.length; }
+            return;
+          }
+          updateEstimateOnly();
           return;
         }
         if (inp.dataset.psF) {
           const key = inp.dataset.psF;
-          const prevOver500 = Number(state.lengthCm) > 500;
           state[key] = inp.type === 'checkbox' ? inp.checked : inp.value;
           state.savedMsg = '';
-          if (key === 'isIP' || (key === 'lengthCm' && (Number(state.lengthCm) > 500) !== prevOver500)) { render(); return; }
-          updateEstimateOnly();
-          return;
-        }
-        const row = inp.closest('[data-seg-idx]');
-        if (row && inp.dataset.segK) {
-          state.segments[Number(row.dataset.segIdx)][inp.dataset.segK] = inp.value;
-          state.savedMsg = '';
+          persistState();
           updateEstimateOnly();
         }
       };
       container.onchange = container.oninput;
+      container.onkeydown = (e) => {
+        if (e.key === 'Enter' && e.target.closest('[data-ps-draft]')) {
+          e.preventDefault();
+          commitDraftToSaved(true);
+          render();
+          $('[data-ps-draft="length"]', container)?.focus({ preventScroll: true });
+        }
+      };
     }
 
     function updateEstimateOnly() {
       const est = calcEstimate(mode, state);
+      const pendEst = isMultiRowMode ? calcEstimate(mode, state, { onlyPending: true }) : est;
       const valEl = $('.psv2-cost-bar__val', container);
       const netEl = $('.psv2-cost-net', container);
       const chipEl = $('.psv2-cost-chip', container);
       const addBtn = $('[data-ps-add-service]', container);
       const shortLead = (est.leadTime || '+1–2 dni robocze').replace(' robocze', ' dni rob.').replace(' dni dni rob.', ' dni rob.');
       if (valEl) valEl.textContent = est.label;
-      if (netEl) netEl.textContent = est.isQuoteOnly ? est.netLabel : `${est.netLabel} netto`;
+      if (netEl) netEl.textContent = est.isQuoteOnly || est.hasQuoteRows ? est.netLabel : `${est.netLabel} netto`;
       if (chipEl) chipEl.textContent = shortLead;
-      if (addBtn) addBtn.disabled = !est.cartLineItems.length;
+      if (addBtn) {
+        addBtn.disabled = !est.cartLineItems.length;
+        const hasPartialNew = isMultiRowMode && state.savedItems.some((x) => x.inCart) && pendEst.cartLineItems.length > 0 && pendEst.cost < est.cost;
+        const sp = addBtn.querySelector('span');
+        if (sp) sp.textContent = hasPartialNew ? `Dodaj nowe (+${pln(pendEst.cost)})` : 'Dodaj do koszyka';
+      }
       if (showBlueprint) {
         const bp = $('[data-ps-bp]', container);
         if (bp) bp.outerHTML = renderTechnicalDiagram(mode, state, elec);
@@ -2878,6 +3644,7 @@
       }
       box._openMode = toggleMode;
     });
+    updatePdpSavedBadges();
   }
 
   /* --------------------------------------------------------------------------
@@ -3861,4 +4628,5 @@
   setupPdpTabs();
   updateCartIndicators();
   updateDockBadges();
+  updatePdpSavedBadges();
 })();
