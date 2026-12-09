@@ -25,24 +25,39 @@
 
   let popUid = 0;
 
-  /* Bold, clean, minimal SVG icons — crystal-clear even at small sizes */
+  /* Bold, clean, minimal SVG icons — explicit intrinsic width/height prevents unconstrained flex blowouts */
   const ICONS = {
-    wrench: '<svg class="psv2-ico-main psv2-ico-rock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>',
-    solder: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 20 4.5-4.5"/><path d="m8.5 11.5 4 4L20 8l-4-4-7.5 7.5Z"/><path d="m14 6 4 4"/></svg>',
-    wire: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h5a3 3 0 0 1 3 3v4a3 3 0 0 0 3 3h3"/><circle cx="4.5" cy="7" r="2"/><circle cx="19.5" cy="17" r="2"/><path d="M4.5 17h4.5"/></svg>',
-    profile: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7.5 6v7.5h9V6"/><path d="M7.5 10.5h9"/></svg>',
-    cut: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19h18"/><path d="M5 19v-5l6-5"/><path d="M11 8.5a5.8 5.8 0 0 1 8.6 1.5"/><circle cx="14.5" cy="12.5" r="4.2"/><circle cx="14.5" cy="12.5" r="1.2" fill="currentColor" stroke="none"/></svg>',
-    plug: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a6 6 0 0 1-12 0V8Z"/></svg>',
-    chev: '<svg class="psv2-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>',
+    wrench: '<svg class="psv2-ico-main psv2-ico-rock" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>',
+    solder: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 20 4.5-4.5"/><path d="m8.5 11.5 4 4L20 8l-4-4-7.5 7.5Z"/><path d="m14 6 4 4"/></svg>',
+    wire: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h5a3 3 0 0 1 3 3v4a3 3 0 0 0 3 3h3"/><circle cx="4.5" cy="7" r="2"/><circle cx="19.5" cy="17" r="2"/><path d="M4.5 17h4.5"/></svg>',
+    profile: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7.5 6v7.5h9V6"/><path d="M7.5 10.5h9"/></svg>',
+    cut: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19h18"/><path d="M5 19v-5l6-5"/><path d="M11 8.5a5.8 5.8 0 0 1 8.6 1.5"/><circle cx="14.5" cy="12.5" r="4.2"/><circle cx="14.5" cy="12.5" r="1.2" fill="currentColor" stroke="none"/></svg>',
+    plug: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a6 6 0 0 1-12 0V8Z"/></svg>',
+    chev: '<svg class="psv2-chev" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>',
     clock: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#e14e26" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
-    box: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#e14e26" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></svg>',
+    box: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></svg>',
     note: '<svg class="psv2-btn-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>',
     cart: '<svg class="psv2-btn-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2.5 4h2.6l2.2 10.6a1.5 1.5 0 0 0 1.5 1.2h9.4a1.5 1.5 0 0 0 1.4-1.1L21.5 7.5H6"/></svg>',
     arrow: '<svg class="psv2-btn-ico psv2-ico-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>',
-    shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5C12 3.5 6 10.6 6 14.8a6 6 0 0 0 12 0C18 10.6 12 3.5 12 3.5Z"/><path d="M9.6 15.2a2.5 2.5 0 0 0 2.4 2.3"/></svg>',
-    tube: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.4 3.8C8.4 3.8 3.8 9.2 3.8 12.5a4.6 4.6 0 0 0 9.2 0C13 9.2 8.4 3.8 8.4 3.8Z"/><path d="M16.9 9.2C16.9 9.2 13.5 13.4 13.5 16a3.4 3.4 0 0 0 6.8 0c0-2.6-3.4-6.8-3.4-6.8Z"/></svg>',
-    checkCircle: '<span class="flash-message__icon psv2-check-badge" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 8.3 6.5 11.2 12.4 5.1"/></svg></span>'
+    shield: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5C12 3.5 6 10.6 6 14.8a6 6 0 0 0 12 0C18 10.6 12 3.5 12 3.5Z"/><path d="M9.6 15.2a2.5 2.5 0 0 0 2.4 2.3"/></svg>',
+    tube: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.4 3.8C8.4 3.8 3.8 9.2 3.8 12.5a4.6 4.6 0 0 0 9.2 0C13 9.2 8.4 3.8 8.4 3.8Z"/><path d="M16.9 9.2C16.9 9.2 13.5 13.4 13.5 16a3.4 3.4 0 0 0 6.8 0c0-2.6-3.4-6.8-3.4-6.8Z"/></svg>',
+    guard: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>',
+    trash: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>',
+    copy: '<svg class="psv2-btn-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+    checkCircle: '<span class="flash-message__icon psv2-check-badge" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 8.3 6.5 11.2 12.4 5.1"/></svg></span>'
   };
+
+  function serviceIconForSku(sku) {
+    const s = String(sku || '').toUpperCase();
+    if (s.includes('LUT-IP') || s.startsWith('USL-KOSZ')) return ICONS.tube;
+    if (s.startsWith('USL-LAK')) return ICONS.shield;
+    if (s.startsWith('USL-LUT')) return ICONS.solder;
+    if (s.startsWith('USL-PRZ')) return ICONS.wire;
+    if (s.startsWith('USL-CIE')) return ICONS.cut;
+    if (s.startsWith('USL-MON')) return ICONS.profile;
+    if (s.startsWith('USL-AKC')) return ICONS.plug;
+    return ICONS.wrench;
+  }
 
   /* Kinetic flip helper matching PRESCOT .pv894-roll store buttons */
   const flipText = (orig, hover) =>
@@ -99,6 +114,7 @@
   const dlg = document.createElement('dialog');
   dlg.className = 'psv2-dialog';
   dlg.id = 'psv2-dialog';
+  dlg.setAttribute('closedby', 'any');
   document.body.append(dlg);
   dlg.addEventListener('click', (e) => {
     if (e.target === dlg) {
@@ -107,21 +123,37 @@
     }
   });
   dlg.addEventListener('close', () => {
-    dlg.classList.remove('psv2-dialog--service');
+    dlg.classList.remove('psv2-dialog--service', 'psv2-dialog--cart', 'psv2-dialog--notes', 'psv2-dialog--shipping');
     $$('.psv2-pdp-tab[aria-expanded="true"]').forEach((b) => {
       if (window.innerWidth < 1024) b.setAttribute('aria-expanded', 'false');
     });
   });
 
-  function openModal(title, bodyHtml, extraClass = '') {
-    dlg.classList.toggle('psv2-dialog--service', extraClass === 'service');
+  function openModal(title, bodyHtml, opts = '') {
+    const cfg = typeof opts === 'string' ? { extraClass: opts } : (opts || {});
+    const extra = cfg.extraClass || '';
+    dlg.classList.remove('psv2-dialog--service', 'psv2-dialog--cart', 'psv2-dialog--notes', 'psv2-dialog--shipping');
+    if (extra) dlg.classList.add(`psv2-dialog--${extra}`);
     dlg.innerHTML =
-      `<div class="psv2-dlg-head"><h2>${esc(title)}</h2><button type="button" class="psv2-dd-close" data-ps-act="close-dlg" aria-label="Zamknij">×</button></div>` +
-      `<div class="psv2-dlg-body">${bodyHtml}</div>`;
+      `<div class="psv2-dlg-head">
+        <div class="psv2-dlg-head__txt">
+          <div class="psv2-dlg-head__row">
+            <h2>${esc(title)}</h2>
+            ${cfg.badge ? `<span class="psv2-dlg-badge">${esc(cfg.badge)}</span>` : ''}
+          </div>
+          ${cfg.subtitle ? `<p class="psv2-dlg-sub">${esc(cfg.subtitle)}</p>` : ''}
+        </div>
+        <button type="button" class="psv2-dd-close" data-ps-act="close-dlg" aria-label="Zamknij">×</button>
+      </div>` +
+      `<div class="psv2-dlg-body">${bodyHtml}</div>` +
+      (cfg.footerHtml ? `<div class="psv2-dlg-foot">${cfg.footerHtml}</div>` : '');
     if (!dlg.open) dlg.showModal();
+    dlg.setAttribute('tabindex', '-1');
+    dlg.focus({ preventScroll: true });
   }
 
   function openServiceDialog(mode) {
+    dlg.classList.remove('psv2-dialog--cart', 'psv2-dialog--notes', 'psv2-dialog--shipping');
     dlg.classList.add('psv2-dialog--service');
     dlg.setAttribute('tabindex', '-1');
     dlg.innerHTML = `<div class="psv2-dlg-service-slot"></div>`;
@@ -139,12 +171,28 @@
   function addCartItem(item, silent = false) {
     const qty = Math.max(1, Math.floor(Number(item.qty) || 1));
     const isService = Boolean(item.isService || String(item.sku || '').startsWith('USL-'));
-    const ex = cart.find((x) => x.sku === item.sku);
-    if (ex) ex.qty += qty;
-    else cart.push({ sku: item.sku, name: item.name, price: Number(item.price) || 0, unit: item.unit || 'szt.', qty, isTest: !!item.isTest, isService });
+    const price = Number(item.price) || 0;
+    const ex = cart.find((x) => x.sku === item.sku && x.name === item.name && Number(x.price) === price);
+    if (ex) {
+      ex.qty += qty;
+      if (item.img && !ex.img) ex.img = item.img;
+      if (item.meta && !ex.meta) ex.meta = item.meta;
+    } else {
+      cart.push({
+        sku: item.sku,
+        name: item.name,
+        price,
+        unit: item.unit || 'szt.',
+        qty,
+        img: item.img || '',
+        meta: item.meta || '',
+        isTest: !!item.isTest,
+        isService
+      });
+    }
     saveCart();
     if (!silent) {
-      showToast(`<strong>Dodano do koszyka:</strong> ${esc(item.name)} (${qty} ${esc(item.unit || 'szt.')} · ${pln((Number(item.price) || 0) * qty)})`);
+      showToast(`<strong>Dodano do koszyka:</strong> ${esc(item.name)} (${qty} ${esc(item.unit || 'szt.')} · ${pln(price * qty)})`);
     }
   }
 
@@ -163,11 +211,13 @@
       else el.textContent = String(totalCount);
     });
     if (productCtx) {
-      const inB = cart.find((x) => x.sku === productCtx.sku);
+      const matching = cart.filter((x) => x.sku === productCtx.sku && x.name === productCtx.name);
+      const inBQty = matching.reduce((s, x) => s + x.qty, 0);
+      const inBUnit = matching[0]?.unit || productCtx.unit || 'szt.';
       $$('product-in-basket').forEach((el) => {
-        el.hidden = !inB;
-        el.innerHTML = inB
-          ? `<div class="flash-message flash-message__success">${ICONS.checkCircle}<p>W koszyku jest już: <strong>${inB.qty} szt.</strong></p></div>`
+        el.hidden = inBQty <= 0;
+        el.innerHTML = inBQty > 0
+          ? `<div class="flash-message flash-message__success">${ICONS.checkCircle}<p>W koszyku jest już: <strong>${inBQty} ${esc(inBUnit)}</strong></p></div>`
           : '';
       });
     }
@@ -175,36 +225,130 @@
 
   function openCartModal() {
     const sum = cart.reduce((s, x) => s + x.price * x.qty, 0);
-    const serviceItems = cart.filter((x) => x.isService || String(x.sku || '').startsWith('USL-'));
-    const productItems = cart.filter((x) => !x.isService && !String(x.sku || '').startsWith('USL-'));
-    const hasServices = serviceItems.length > 0;
-    const prodSum = productItems.reduce((s, x) => s + x.price * x.qty, 0);
-    const svcSum = serviceItems.reduce((s, x) => s + x.price * x.qty, 0);
+    const indexed = cart.map((item, idx) => ({ item, idx }));
+    const productRows = indexed.filter(({ item }) => !item.isService && !String(item.sku || '').startsWith('USL-'));
+    const serviceRows = indexed.filter(({ item }) => item.isService || String(item.sku || '').startsWith('USL-'));
+    const hasServices = serviceRows.length > 0;
+    const prodSum = productRows.reduce((s, { item }) => s + item.price * item.qty, 0);
+    const svcSum = serviceRows.reduce((s, { item }) => s + item.price * item.qty, 0);
+    const totalLines = cart.length;
+    const freeThreshold = 299;
+    const missingFree = Math.max(0, freeThreshold - sum);
+    const shipPct = Math.min(100, Math.round((sum / freeThreshold) * 100));
 
-    const renderRow = (x, idx) => {
+    const renderRow = ({ item: x, idx }) => {
       const isSvc = x.isService || String(x.sku || '').startsWith('USL-');
+      const mediaHtml = isSvc
+        ? `<div class="psv2-cart-item__ico is-svc" aria-hidden="true">${serviceIconForSku(x.sku)}</div>`
+        : (x.img
+            ? `<div class="psv2-cart-item__thumb"><img src="${esc(x.img)}" alt="" width="44" height="44" loading="lazy"/></div>`
+            : `<div class="psv2-cart-item__ico" aria-hidden="true">${ICONS.box}</div>`);
       return `
-        <div class="psv2-note-item${isSvc ? ' is-service-row' : ''}" style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
-          <div style="min-width:0;">
-            <strong style="font-size:12.8px;display:block;line-height:1.3;">
-              ${isSvc ? '<span class="psv2-sku-tag">USŁUGA MAG</span> ' : ''}${esc(x.name)}${x.isTest ? '<span class="psv2-test-tag">TEST</span>' : ''}
-            </strong>
-            <small style="color:var(--ps-muted);font-size:11.2px;">SKU: <code>${esc(x.sku)}</code> · ${pln(x.price)} brutto (${netPln(x.price)} netto) / ${esc(x.unit)}</small>
-          </div>
-          <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
-            <div class="psv2-stepper">
-              <button type="button" data-ps-act="cart-dec" data-idx="${idx}">−</button>
-              <span>${x.qty} ${esc(x.unit)}</span>
-              <button type="button" data-ps-act="cart-inc" data-idx="${idx}">+</button>
+        <article class="psv2-cart-item${isSvc ? ' is-service' : ''}">
+          ${mediaHtml}
+          <div class="psv2-cart-item__info">
+            <div class="psv2-cart-item__title">
+              ${esc(x.name)}${x.isTest ? ' <span class="psv2-test-tag">TEST</span>' : ''}
             </div>
-            <strong style="min-width:68px;text-align:right;font-variant-numeric:tabular-nums;">${pln(x.price * x.qty)}</strong>
+            ${x.meta ? `<div class="psv2-cart-item__variant">${esc(x.meta)}</div>` : ''}
+            <div class="psv2-cart-item__meta">
+              ${isSvc ? '<span class="psv2-sku-tag">USŁUGA MAG</span>' : ''}
+              <code>${esc(x.sku)}</code>
+              <span>${pln(x.price)} brutto (${netPln(x.price)} netto) / ${esc(x.unit)}</span>
+            </div>
           </div>
-        </div>`;
+          <div class="psv2-cart-item__ctrl">
+            <div class="psv2-stepper psv2-stepper--sm">
+              <button type="button" data-ps-act="cart-dec" data-idx="${idx}" aria-label="Zmniejsz ilość">−</button>
+              <span>${x.qty} ${esc(x.unit)}</span>
+              <button type="button" data-ps-act="cart-inc" data-idx="${idx}" aria-label="Zwiększ ilość">+</button>
+            </div>
+            <div class="psv2-cart-item__sum">
+              <strong>${pln(x.price * x.qty)}</strong>
+              <small>${netPln(x.price * x.qty)} netto</small>
+            </div>
+            <button type="button" class="psv2-cart-rm" data-ps-act="cart-del" data-idx="${idx}" aria-label="Usuń pozycję z koszyka" title="Usuń pozycję">${ICONS.trash}</button>
+          </div>
+        </article>`;
     };
 
-    const guardHtml = hasServices
+    const prodSectionHtml = productRows.length
+      ? `<section class="psv2-cart-group" aria-label="Produkty w koszyku">
+           <div class="psv2-cart-group__head">
+             <span class="psv2-cart-group__lbl">Produkty</span>
+             <span class="psv2-cart-group__meta">${productRows.length} ${productRows.length === 1 ? 'poz.' : 'poz.'} · <strong>${pln(prodSum)}</strong></span>
+           </div>
+           <div class="psv2-cart-list">${productRows.map(renderRow).join('')}</div>
+         </section>`
+      : '';
+
+    const svcSectionHtml = serviceRows.length
+      ? `<section class="psv2-cart-group" aria-label="Usługi pracowni LED">
+           <div class="psv2-cart-group__head">
+             <span class="psv2-cart-group__lbl">Usługi pracowni <span class="psv2-cart-group__pill">WAPRO MAG</span></span>
+             <span class="psv2-cart-group__meta">${serviceRows.length} poz. · <strong>${pln(svcSum)}</strong></span>
+           </div>
+           <div class="psv2-cart-list">${serviceRows.map(renderRow).join('')}</div>
+         </section>`
+      : '';
+
+    const specsPreviewHtml = notes.length
+      ? `<details class="psv2-cart-specs"${!cart.length ? ' open' : ''}>
+           <summary class="psv2-cart-specs__sum">
+             <span class="psv2-cart-specs__left">
+               ${ICONS.note}
+               <span>Specyfikacja usług i uwagi do zamówienia</span>
+               <span class="psv2-cart-specs__cnt">${notes.length}</span>
+             </span>
+             <span class="psv2-cart-specs__tag">Trafi do Shoper</span>
+           </summary>
+           <div class="psv2-cart-specs__body">
+             ${notes.map((n) => {
+               const previewLines = String(n.text || '').split('\n').filter(Boolean).slice(0, 3).join('\n');
+               return `
+                 <div class="psv2-cart-spec-card">
+                   <div class="psv2-cart-spec-card__top">
+                     <strong>${esc(n.title)}</strong>
+                     <span class="psv2-price-pill">${esc(n.estimateLabel)}</span>
+                   </div>
+                   <pre><code>${esc(previewLines)}</code></pre>
+                 </div>`;
+             }).join('')}
+             <div class="psv2-cart-specs__actions">
+               <button type="button" class="psv2-cart-link-btn" data-ps-act="open-notes">Zarządzaj uwagami i kopiuj szablon →</button>
+             </div>
+           </div>
+         </details>`
+      : '';
+
+    const totalsHtml = cart.length
+      ? `<div class="psv2-cart-totals">
+           ${productRows.length ? `<div class="psv2-cart-totals__row"><span>Produkty (${productRows.length} poz.)</span><strong>${pln(prodSum)}</strong></div>` : ''}
+           ${serviceRows.length ? `<div class="psv2-cart-totals__row"><span>Usługi pracowni (${serviceRows.length} poz.)</span><strong>${pln(svcSum)}</strong></div>` : ''}
+           <div class="psv2-cart-ship${missingFree === 0 ? ' is-free' : ''}" style="--ps-ship-pct:${shipPct}%;">
+             <div class="psv2-cart-ship__txt">
+               ${missingFree === 0
+                 ? '<span><strong>✓ Darmowa dostawa</strong> — przekroczono próg 299\u00a0zł</span>'
+                 : `<span>Do darmowej dostawy (od 299\u00a0zł) brakuje <strong>${pln(missingFree)}</strong></span>`}
+             </div>
+             <div class="psv2-cart-ship__bar" aria-hidden="true"><span></span></div>
+           </div>
+           <div class="psv2-cart-totals__row is-grand">
+             <div class="psv2-cart-totals__lbl">
+               <span>Razem do zapłaty</span>
+               <small>brutto z VAT 23%</small>
+             </div>
+             <div class="psv2-cart-totals__val">
+               <strong>${pln(sum)}</strong>
+               <small>${netPln(sum)} netto B2B</small>
+             </div>
+           </div>
+         </div>`
+      : '';
+
+    const guardHtml = (hasServices || notes.length > 0)
       ? `<div class="psv2-cart-guard">
-           <div class="psv2-cart-guard__head">${ICONS.shield}<strong>Zasady dla usług w koszyku (Shoper / WAPRO MAG)</strong></div>
+           <div class="psv2-cart-guard__head">${ICONS.guard}<strong>Zasady realizacji usług (Shoper / WAPRO MAG)</strong></div>
            <ul>
              <li><strong>Wyłącznie przedpłata</strong> — płatność za pobraniem jest automatycznie zablokowana.</li>
              <li><strong>Brak prawa zwrotu (art. 38 pkt 3)</strong> — realizacja według specyfikacji klienta.</li>
@@ -213,43 +357,68 @@
          </div>`
       : '';
 
-    const itemsHtml = cart.length
-      ? cart.map((x, idx) => renderRow(x, idx)).join('') +
-        `<div class="psv2-cart-totals">
-           ${productItems.length ? `<div><span>Produkty</span><strong>${pln(prodSum)}</strong></div>` : ''}
-           ${serviceItems.length ? `<div><span>Usługi pracowni (${serviceItems.length} poz.)</span><strong>${pln(svcSum)}</strong></div>` : ''}
-           <div class="is-grand"><span>Razem do zapłaty (brutto)</span><strong>${pln(sum)} <small>(${netPln(sum)} netto B2B)</small></strong></div>
-         </div>` +
-        guardHtml
-      : '<p style="color:var(--ps-muted);margin:6px 0 14px;">Koszyk podglądu jest pusty. Dodaj taśmę, profil albo usługę (indeks <code>USL-*</code>) z konfiguratora lub tabeli cennika, aby przetestować wpadanie pozycji jak w WAPRO MAG / Shoper.</p>';
+    const emptyHtml = (!cart.length && !notes.length)
+      ? `<div class="psv2-cart-empty">
+           <div class="psv2-cart-empty__ico" aria-hidden="true">${ICONS.cart}</div>
+           <strong>Koszyk podglądu jest pusty</strong>
+           <p>Dodaj taśmę LED, profil lub usługę pracowni (indeks <code>USL-*</code>), aby sprawdzić jak pozycje i specyfikacja wpadają do Shoper i WAPRO MAG.</p>
+           <div class="psv2-cart-empty__actions">
+             ${productCtx ? `<button type="button" class="psv2-btn-primary" data-ps-act="quick-add-current">${ICONS.cart}<span>Dodaj aktualny produkt</span></button>` : ''}
+             <a class="psv2-btn-outline" href="${DATA.hubUrl}">Cennik usług LED</a>
+           </div>
+         </div>`
+      : '';
 
-    openModal('Koszyk testowy — produkty i usługi (WAPRO / Shoper)', itemsHtml +
-      `<div class="psv2-ip-actions" style="margin-top:12px;">
-        <button type="button" class="psv2-btn-primary psv2-kinetic" data-ps-act="open-notes">${ICONS.note}${flipText(`Uwagi / szablon (${notes.length})`, 'Sprawdź specyfikację')}</button>
+    const footerHtml = `
+      <div class="psv2-dlg-foot__actions">
         ${cart.length
-          ? `<button type="button" class="psv2-btn-more psv2-kinetic" data-ps-act="clear-cart">${flipText('Wyczyść koszyk', 'Usuń pozycje')}</button>`
-          : `<button type="button" class="psv2-btn-more psv2-kinetic" data-ps-act="close-dlg">${flipText('Zamknij', 'Wróć do strony')}</button>`}
-      </div>`);
+          ? `<button type="button" class="psv2-btn-outline psv2-btn-danger-ghost" data-ps-act="clear-cart">${ICONS.trash}<span class="psv2-lbl-full">Wyczyść koszyk</span><span class="psv2-lbl-short">Wyczyść</span></button>`
+          : `<button type="button" class="psv2-btn-outline" data-ps-act="close-dlg"><span>Zamknij</span></button>`}
+        <button type="button" class="psv2-btn-primary psv2-kinetic" data-ps-act="open-notes">${ICONS.note}${flipText(`Uwagi / szablon (${notes.length})`, 'Sprawdź specyfikację')}</button>
+      </div>`;
+
+    openModal('Podgląd koszyka', emptyHtml + prodSectionHtml + svcSectionHtml + specsPreviewHtml + totalsHtml + guardHtml, {
+      extraClass: 'cart',
+      badge: totalLines > 0 ? `${totalLines} poz.` : (notes.length ? `${notes.length} uwag` : ''),
+      subtitle: 'Produkty i usługi pracowni · podgląd Shoper / WAPRO MAG',
+      footerHtml
+    });
   }
 
   function openNotesModal() {
     const body = notes.length
       ? notes.map((n, idx) => `
-          <div class="psv2-note-item">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-              <strong style="font-size:13px;">${esc(n.title)}</strong>
+          <article class="psv2-note-item">
+            <div class="psv2-note-item__top">
+              <strong>${esc(n.title)}</strong>
               <span class="psv2-price-pill">${esc(n.estimateLabel)}</span>
             </div>
-            <pre>${esc(n.text)}</pre>
-            <button type="button" class="psv2-dd-btn-note psv2-kinetic" data-ps-act="del-note" data-idx="${idx}">${flipText('Usuń wpis', 'Usuń ×')}</button>
-          </div>`).join('')
-      : '<p style="color:var(--ps-muted);margin:6px 0 14px;">Nie dopisano jeszcze żadnej usługi do uwag zamówienia.</p>';
-    openModal('Uwagi do zamówienia (3-linijkowy szablon)', body +
-      `<p style="font-size:11.5px;color:var(--ps-muted);margin:10px 0 14px;">Podgląd lokalny — zapisane tylko w przeglądarce. W Shoper ten blok trafi bezpośrednio do pola „Uwagi do zamówienia” i zsynchronizuje się z WAPRO MAG.</p>
-       <div class="psv2-ip-actions">
-         <button type="button" class="psv2-btn-more psv2-kinetic" data-ps-act="open-cart">${ICONS.cart}${flipText(`Koszyk (${cart.reduce((s, x) => s + x.qty, 0)})`, 'Otwórz koszyk')}</button>
-         <button type="button" class="psv2-btn-primary psv2-kinetic" data-ps-act="close-dlg">${flipText('Wróć do strony', 'Zamknij okno')}</button>
-       </div>`);
+            <pre role="region" aria-label="Specyfikacja usługi ${esc(n.title)}" tabindex="0"><code>${esc(n.text)}</code></pre>
+            <div class="psv2-note-item__foot">
+              <button type="button" class="psv2-dd-btn-note" data-ps-act="del-note" data-idx="${idx}">${ICONS.trash}<span>Usuń wpis</span></button>
+            </div>
+          </article>`).join('')
+      : `<div class="psv2-cart-empty is-compact">
+           <div class="psv2-cart-empty__ico" aria-hidden="true">${ICONS.note}</div>
+           <strong>Brak zapisanych uwag do zamówienia</strong>
+           <p>Skonfiguruj usługę (np. lutowanie, montaż lub lakierowanie IP54), a 3-linijkowa specyfikacja dopisze się tutaj automatycznie.</p>
+         </div>`;
+
+    const infoHint = `<p class="psv2-dlg-hint">Podgląd lokalny — zapisane w przeglądarce. W Shoper ten blok trafi bezpośrednio do pola „Uwagi do zamówienia” i zsynchronizuje się z WAPRO MAG.</p>`;
+
+    const footerHtml = `
+      <div class="psv2-dlg-foot__actions">
+        <button type="button" class="psv2-btn-outline" data-ps-act="open-cart">${ICONS.cart}<span>Koszyk (${cart.reduce((s, x) => s + x.qty, 0)})</span></button>
+        ${notes.length ? `<button type="button" class="psv2-btn-outline" data-ps-act="copy-all-notes">${ICONS.copy}<span>Kopiuj uwagi</span></button>` : ''}
+        <button type="button" class="psv2-btn-primary" data-ps-act="close-dlg"><span>Wróć do strony</span></button>
+      </div>`;
+
+    openModal('Uwagi do zamówienia', body + infoHint, {
+      extraClass: 'notes',
+      badge: notes.length ? `${notes.length} ${notes.length === 1 ? 'wpis' : 'wpisy'}` : '',
+      subtitle: '3-linijkowy szablon dla pracowni LED (Shoper → WAPRO MAG)',
+      footerHtml
+    });
   }
 
   function openShippingModal() {
@@ -260,19 +429,27 @@
           { cls: 'is-pickup', name: 'Odbiór osobisty', sub: 'PRESCOT Giżycko (ul. Wileńska 1)', price: 'Darmowa', free: true }
         ]
       : [
-          { cls: 'is-inpost', name: 'InPost Paczkomaty 24/7', sub: '', price: '13,90\u00a0zł', free: false },
-          { cls: 'is-dpd', name: 'Transport DPD', sub: '', price: '24,60\u00a0zł', free: false },
+          { cls: 'is-inpost', name: 'InPost Paczkomaty 24/7', sub: 'Darmowa od 299 zł brutto', price: '13,90\u00a0zł', free: false },
+          { cls: 'is-dpd', name: 'Transport DPD', sub: 'Darmowa od 299 zł brutto', price: '24,60\u00a0zł', free: false },
           { cls: 'is-pickup', name: 'Odbiór osobisty', sub: 'PRESCOT Giżycko (ul. Wileńska 1)', price: 'Darmowa', free: true }
         ];
     const html = rows.map((r) => `
-      <div class="psv2-note-item" style="display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:12px;align-items:center;">
-        <span class="psv2-carrier-badge ${r.cls}" style="width:72px;height:32px;"></span>
-        <div><strong style="font-size:13.5px;display:block;">${esc(r.name)}</strong>${r.sub ? `<small style="font-size:11.5px;color:var(--ps-muted);">${esc(r.sub)}</small>` : ''}</div>
-        <span class="${r.free ? 'psv2-price-pill' : ''}" style="${r.free ? '' : 'font-weight:800;font-size:14px;font-variant-numeric:tabular-nums;'}">${esc(r.price)}</span>
+      <div class="psv2-ship-row">
+        <span class="psv2-carrier-badge ${r.cls}"></span>
+        <div class="psv2-ship-row__txt"><strong>${esc(r.name)}</strong>${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</div>
+        <span class="${r.free ? 'psv2-price-pill' : 'psv2-ship-row__price'}">${esc(r.price)}</span>
       </div>`).join('') +
-      `<div style="margin:12px 0 14px;padding:10px 13px;border-radius:10px;border:1px solid var(--ps-line);background:var(--ps-soft);font-size:12px;color:var(--ps-ink-2);line-height:1.5;">Dla zamówień z usługami cięcia, lutowania lub montażu obowiązuje wyłącznie przedpłata (+1–2 dni robocze dla cięcia/lutowania, +2–4 dni dla gotowych opraw KLUŚ).</div>
-       <div style="display:flex;justify-content:flex-end;"><button type="button" class="psv2-btn-primary psv2-kinetic" style="flex:0 0 auto;min-width:136px;" data-ps-act="close-dlg">${flipText('Zamknij', 'Wróć do karty')}</button></div>`;
-    openModal('Koszty dostawy i czas realizacji', html);
+      `<div class="psv2-cart-guard" style="margin-top:10px;">
+         <div class="psv2-cart-guard__head">${ICONS.guard}<strong>Czas realizacji przy usługach pracowni</strong></div>
+         <ul>
+           <li>Wyłącznie przedpłata: +1–2 dni robocze (cięcie / lutowanie) lub +2–4 dni (gotowe oprawy KLUŚ).</li>
+         </ul>
+       </div>`;
+    openModal('Koszty dostawy i czas realizacji', html, {
+      extraClass: 'shipping',
+      subtitle: 'Wysyłka z magazynu PRESCOT w Giżycku',
+      footerHtml: `<div class="psv2-dlg-foot__actions is-end"><button type="button" class="psv2-btn-primary" data-ps-act="close-dlg"><span>Zamknij</span></button></div>`
+    });
   }
 
   /* --------------------------------------------------------------------------
@@ -3158,14 +3335,47 @@
       if (act === 'open-cart') { closeDropdown(); openCartModal(); }
       if (act === 'open-shipping') openShippingModal();
       if (act === 'del-note') { notes.splice(Number(actEl.dataset.idx), 1); saveNotes(); openNotesModal(); }
-      if (act === 'cart-inc') { cart[Number(actEl.dataset.idx)].qty += 1; saveCart(); openCartModal(); }
+      if (act === 'copy-all-notes') {
+        const allTxt = notes.map((n, i) => `=== ${i + 1}. ${n.title} (${n.estimateLabel}) ===\n${n.text}`).join('\n\n');
+        if (allTxt && navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(allTxt)
+            .then(() => showToast('<strong>Skopiowano uwagi do zamówienia</strong> do schowka.'))
+            .catch(() => showToast('Uwagi gotowe do skopiowania.'));
+        } else {
+          showToast('Uwagi gotowe do skopiowania.');
+        }
+      }
+      if (act === 'cart-inc') {
+        const i = Number(actEl.dataset.idx);
+        if (cart[i]) { cart[i].qty += 1; saveCart(); openCartModal(); }
+      }
       if (act === 'cart-dec') {
         const i = Number(actEl.dataset.idx);
-        cart[i].qty -= 1;
-        if (cart[i].qty <= 0) cart.splice(i, 1);
-        saveCart(); openCartModal();
+        if (cart[i]) {
+          cart[i].qty -= 1;
+          if (cart[i].qty <= 0) cart.splice(i, 1);
+          saveCart(); openCartModal();
+        }
+      }
+      if (act === 'cart-del') {
+        const i = Number(actEl.dataset.idx);
+        if (cart[i]) { cart.splice(i, 1); saveCart(); openCartModal(); }
       }
       if (act === 'clear-cart') { cart = []; saveCart(); openCartModal(); }
+      if (act === 'quick-add-current' && productCtx) {
+        const mainImgEl = $('.product-gallery__slider_main-image .splide__slide img');
+        const liveImg = mainImgEl?.currentSrc || mainImgEl?.getAttribute('src') || productCtx.img;
+        addCartItem({
+          sku: productCtx.sku,
+          name: productCtx.name,
+          price: productCtx.price,
+          unit: productCtx.unit || 'szt.',
+          img: liveImg,
+          meta: productCtx.variantMeta || '',
+          qty: 1
+        }, true);
+        openCartModal();
+      }
       if (act === 'jump-service') {
         const id = actEl.dataset.id;
         closeDropdown();
@@ -3212,7 +3422,17 @@
       e.preventDefault();
       const inp = $$('h-input-stepper input').find((el) => el.getBoundingClientRect().width > 0);
       const qty = Math.max(1, Math.floor(Number(inp?.value) || 1));
-      addCartItem({ sku: productCtx.sku, name: productCtx.name, price: productCtx.price, unit: 'szt.', qty });
+      const mainImgEl = $('.product-gallery__slider_main-image .splide__slide img');
+      const liveImg = mainImgEl?.currentSrc || mainImgEl?.getAttribute('src') || productCtx.img;
+      addCartItem({
+        sku: productCtx.sku,
+        name: productCtx.name,
+        price: productCtx.price,
+        unit: productCtx.unit || 'szt.',
+        img: liveImg,
+        meta: productCtx.variantMeta || '',
+        qty
+      });
       return;
     }
 
@@ -3358,6 +3578,7 @@
     // Dedicated native <dialog> bottom-sheet/modal for Mobile & Tablet (< 1024px)
     const varDlg = document.createElement('dialog');
     varDlg.className = 'psv2-var-dialog';
+    varDlg.setAttribute('closedby', 'any');
     varDlg.setAttribute('aria-label', 'Wybór wariantu taśmy LED');
     document.body.append(varDlg);
 
@@ -3420,6 +3641,9 @@
       if (productCtx) {
         productCtx.name = fullTitle;
         productCtx.price = priceVal;
+        productCtx.unit = (roll.id === '10m' || roll.id === '50m') ? 'rolka' : 'm';
+        productCtx.variantMeta = `${col.k}K · ${pwr.lm} lm/m · ${pwr.w} W/m · ${roll.label}`;
+        updateCartIndicators();
       }
       $$('[data-psv2-free-note]').forEach((el) => {
         const isFree = priceVal >= 299;
